@@ -1,5 +1,6 @@
 from pydantic import BaseModel, field_validator
 from typing import List, Literal, Union, Optional
+from pydantic import RootModel
 
 
 TypeEnum = Literal["single_product", "multi_product", "service"]
@@ -109,8 +110,9 @@ class BlockedOutput(BaseModel):
     message: str
 
 
-class OrchestratorOutput(BaseModel):
-    __root__: Union[
+
+class OrchestratorOutput(RootModel):
+    root: Union[
         NeedInfoOutput,
         CreateProjectOutput,
         ModifyProjectOutput,

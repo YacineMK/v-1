@@ -1,0 +1,4 @@
+from pathlib import Path
+
+_dir = Path(__file__).parent
+system = (_dir / "system.md").read_text(encoding="utf-8")

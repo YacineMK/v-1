@@ -1,0 +1,14 @@
+# Base lightweight Node.js Alpine image
+FROM node:18-alpine
+
+# Set working directory
+WORKDIR /app
+
+# Install required tools
+RUN apk add --no-cache bash git zip unzip curl
+
+# Expose port if you want to run dev servers inside
+EXPOSE 5173
+
+# Keep container running for exec
+CMD ["sleep", "infinity"]
