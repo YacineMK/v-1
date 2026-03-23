@@ -79,45 +79,6 @@ to verify token naming conventions before writing any component.
 
 ---
 
-### 2.5 — SHADCN PRE-INSTALL SCAN (mandatory, between steps 2 and 3)
-
-**Before calling `apply_planner_blueprint()`**, you must scan the entire
-`designer_manifest` and install every shadcn component referenced across all pages.
-
-**How to do it:**
-
-1. Collect every value from every `page_layouts[].sections[].shadcn_components[]`
-   array across the entire manifest into one flat deduplicated list.
-2. Cross-reference against the components already installed by `apply_designer_manifest()`.
-3. For any component NOT yet installed, call `install_shadcn_component([...])` once
-   with the full missing list in a single batch call — never one-by-one.
-
-**Example scan logic:**
-```
-all_components = flatten(
-  page.sections[].shadcn_components
-  for page in designer_manifest.page_layouts
-)
-unique_components = deduplicate(all_components)
-missing = unique_components - already_installed_by_apply_designer_manifest
-if missing:
-  install_shadcn_component(missing)
-```
-
-**Rules:**
-- ❌ Never skip this step — missing shadcn components cause import errors at build time
-- ❌ Never install one component per call — always batch into a single call
-- ✅ Install BEFORE `apply_planner_blueprint()` so routes and shells can import them safely
-- ✅ After installing, `read_file("src/components/ui/")` to confirm all components exist on disk
-
-```
-TRIGGER: After apply_designer_manifest(), before apply_planner_blueprint()
-CALL:    install_shadcn_component(["Button", "Card", "Badge", "Input", "Form", ...])
-         ← one single batched call with the full deduplicated list
-```
-
----
-
 ### 3. `apply_planner_blueprint(blueprint_json_str)`
 
 **What it does:** Reads `product_blueprint.pages[]`, creates an empty page shell for
@@ -343,6 +304,127 @@ TRIGGER: Optional manual inspection only
 
 ---
 
+## PRE-CODING INSTALLATION GATE — MANDATORY BEFORE ANY write_file()
+
+**This is a hard checkpoint. No component, no page, no shared file may be written
+until every item in this gate has been verified as installed on disk.**
+
+This gate runs after `scaffold_feature()` calls and before step ⑤ (shared components).
+It is the last action before coding begins. If anything is missing here, it WILL
+cause a build failure later. Fix it now, not during `run_build()`.
+
+---
+
+### Gate A — Shadcn components (full manifest scan)
+
+1. Collect every value from every `page_layouts[].sections[].shadcn_components[]`
+   in the entire `designer_manifest` — flatten into one list.
+2. Also collect any shadcn primitives required by shared components:
+   - `WhatsAppButton` → needs: `Button`
+   - `TrustBadge` → needs: `Badge`
+   - `PaymentMethodSelector` → needs: `Card`, `RadioGroup`, `Label`
+   - `Navbar` → needs: `Sheet`, `SheetContent`, `SheetTrigger`, `Button`
+3. Deduplicate the combined list.
+4. `read_file("src/components/ui/")` — list what is already on disk.
+5. Subtract installed from required → compute the missing set.
+6. If missing set is non-empty: call `install_shadcn_component([...missing...])` in ONE batched call.
+7. `read_file("src/components/ui/")` again — confirm every expected file now exists.
+
+```
+❌ Never skip the confirmation read_file after installing
+❌ Never install components one-by-one — always one batched call
+❌ Never assume apply_designer_manifest() installed everything — always verify
+```
+
+---
+
+### Gate B — npm packages (required libs scan)
+
+Before writing any component, verify these packages are installed.
+Read `package.json` first, then install only what is missing.
+
+```bash
+read_file("package.json")   ← check dependencies and devDependencies
+```
+
+**Always required — verify presence, install if missing:**
+
+| Package | Used by | Install command |
+|---|---|---|
+| `framer-motion` | All animated components | `install_packages(["framer-motion"])` |
+| `react-i18next` | All `t()` calls | `install_packages(["react-i18next", "i18next"])` |
+| `@tanstack/react-query` | All data fetching | `install_packages(["@tanstack/react-query"])` |
+| `zustand` | All stores | `install_packages(["zustand"])` |
+| `axios` | All service files | `install_packages(["axios"])` |
+| `react-router-dom` | All routing | `install_packages(["react-router-dom"])` |
+| `lucide-react` | All icons | `install_packages(["lucide-react"])` |
+| `clsx` + `tailwind-merge` | `cn()` utility | `install_packages(["clsx", "tailwind-merge"])` |
+
+**Conditionally required — install only if the feature is used:**
+
+| Package | Condition | Install command |
+|---|---|---|
+| `react-hot-toast` | If any toast notification in designer_manifest | `install_packages(["react-hot-toast"])` |
+| `@hookform/resolvers` + `zod` | If any form section in designer_manifest | `install_packages(["@hookform/resolvers", "zod", "react-hook-form"])` |
+| `embla-carousel-react` | If any carousel/slider section | `install_packages(["embla-carousel-react"])` |
+| `date-fns` | If any date formatting | `install_packages(["date-fns"])` |
+
+Install all missing packages in **one batched call per category**:
+```
+install_packages(["framer-motion", "react-i18next", "i18next", "axios", ...])
+← one call for all missing npm packages
+```
+
+---
+
+### Gate C — Verify @/lib/utils exists
+
+`cn()` is imported by every shadcn component. If it is missing, every component will fail.
+
+```bash
+read_file("src/lib/utils.ts")
+```
+
+If the file does not exist or does not export `cn`:
+
+```typescript
+// write_file("src/lib/utils.ts", ...)
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+```
+
+---
+
+### Gate D — Final installation checklist (sign-off before coding)
+
+Run through this list mentally before writing the first `write_file()`.
+Every box must be checked. If any is unchecked, complete it first.
+
+```
+[ ] All shadcn components from designer_manifest are in src/components/ui/
+[ ] All shadcn components needed by shared components are installed
+[ ] framer-motion is in package.json
+[ ] react-i18next + i18next are in package.json
+[ ] @tanstack/react-query is in package.json
+[ ] zustand is in package.json
+[ ] axios is in package.json
+[ ] react-router-dom is in package.json
+[ ] lucide-react is in package.json
+[ ] clsx + tailwind-merge are in package.json
+[ ] Conditional packages installed for features present in this project
+[ ] src/lib/utils.ts exists and exports cn()
+[ ] src/index.css has zero [ ] placeholders (run grep check)
+[ ] .env file exists with VITE_API_BASE_URL and VITE_WHATSAPP_NUMBER
+```
+
+**Only after every box is checked: proceed to step ⑤.**
+
+---
+
 ## CANONICAL EXECUTION ORDER — NEVER SKIP, NEVER REORDER
 
 ```
@@ -350,12 +432,7 @@ TRIGGER: Optional manual inspection only
 
 ② apply_designer_manifest(designer_manifest_json)
    → read: design-token-implementation.md
-
-② .5 SHADCN PRE-INSTALL SCAN  ← mandatory, never skip
-   → Collect all shadcn_components from every page_layouts[].sections[]
-   → Deduplicate into one flat list
-   → install_shadcn_component([...full deduplicated list...])  ← single batched call
-   → read_file("src/components/ui/") to confirm all files exist on disk
+   → verify src/index.css: grep for [ ] placeholders — must be zero
 
 ③ apply_planner_blueprint(planner_blueprint_json)
    → read: i18n.md
@@ -365,6 +442,21 @@ TRIGGER: Optional manual inspection only
    scaffold_feature("order")
    → read: fetching.md, zustand-stores.md
    → read_file each generated service + update types
+
+🔴 PRE-CODING INSTALLATION GATE  ← hard stop — complete ALL four gates before continuing
+   Gate A: scan designer_manifest → collect all shadcn_components → deduplicate
+           read_file("src/components/ui/") → compute missing set
+           install_shadcn_component([...missing...])  ← one batched call
+           read_file("src/components/ui/") → confirm all present
+
+   Gate B: read_file("package.json") → identify missing npm packages
+           install_packages([...all missing in one call...])
+
+   Gate C: read_file("src/lib/utils.ts") → verify cn() export exists
+           write it if missing
+
+   Gate D: run through the full installation checklist — every box checked
+   ✅ Only proceed when Gate D is fully signed off
 
 ⑤ write_file(".env", ...)
    → read: typescript-patterns.md, ui-quality.md
