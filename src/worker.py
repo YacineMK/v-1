@@ -1,48 +1,62 @@
-import sys
-import os
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-import json
 import asyncio
-from dotenv import load_dotenv
-load_dotenv()
-if not os.getenv("GOOGLE_API_KEY"):
-    os.environ["GOOGLE_API_KEY"] = os.getenv("GEMINI_KEY", "")
-
-from tortoise import Tortoise
-from infra.cache.redis import connect_redis, get_redis
-from infra.db.postgres import TORTOISE_CONFIG
+import json
+from src.utils.settings import config
+from src.infra.cache.redis import redis_bus
+from src.infra.db.postgres import db
 from src.workflow import product_workflow
-from src.agents.reporter import agent as reporter_agent
-from api.models.models import Message
+from src.api.models.models import Message
 
-async def process_and_save(data):
-    await Tortoise.init(config=TORTOISE_CONFIG)
+if not config.GOOGLE_API_KEY:
+    raise RuntimeError("Missing GOOGLE_API_KEY")
+
+
+async def process_and_save(data: dict):
     try:
         channel_id = data.get("channel_id")
         input_data = data.get("data", {})
-        
-        print(f"Starting workflow for channel {channel_id}...")
-        workflow_response = product_workflow.run(input=json.dumps(input_data))
-        
-        print("Generating report...")
-        report = reporter_agent.run(str(workflow_response.content))
-        
-        print("Saving report to DB...")
-        await Message.create(channel_id=int(channel_id), message=report.content, is_system=True)
-        print("Done.")
-    except Exception as e:
-        print(f"Error processing task: {e}")
-    finally:
-        await Tortoise.close_connections()
 
-def sync_handler(data):
-    print(f"Received task data: {data}")
+        if not channel_id:
+            raise ValueError("Missing channel_id")
+
+        print(f"[INFO] Processing channel {channel_id}")
+
+        workflow_response = await asyncio.to_thread(
+            product_workflow.run,
+            input=json.dumps(input_data)
+        )
+
+
+        await Message.create(
+            channel_id=int(channel_id),
+            message=report.content,
+            is_system=True
+        )
+
+        print(f"[SUCCESS] Channel {channel_id} processed")
+
+    except Exception as e:
+        print(f"[ERROR] Channel {channel_id}: {e}")
+
+
+def sync_handler(data: dict):
+    print(f"[TASK RECEIVED] {data}")
     asyncio.run(process_and_save(data))
 
+
+def main():
+    print("[BOOT] Worker starting...")
+
+    asyncio.run(db.init())
+    redis_bus.start_worker("task_channel", sync_handler)
+
+    print("[LISTENING] task_channel")
+    try:
+        while True:
+            pass
+    except KeyboardInterrupt:
+        print("[SHUTDOWN] Closing DB connections...")
+        asyncio.run(db.close())
+
+
 if __name__ == "__main__":
-    print("Worker starting...")
-    connect_redis()
-    redis_bus = get_redis()
-    print("Worker listening on task_channel...")
-    redis_bus.subscribe("task_channel", sync_handler)
+    main()
