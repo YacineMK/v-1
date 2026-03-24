@@ -1,10 +1,10 @@
 import asyncio
 import json
-from src.utils.settings import config
-from src.infra.cache.redis import redis_bus
-from src.infra.db.postgres import db
-from src.workflow import product_workflow
-from src.api.models.models import Message
+from utils.settings import config
+from infra.cache.redis import redis_bus
+from infra.db.postgres import db, get_db
+from workflow import product_workflow
+from infra.db.models.models import Message
 
 if not config.GOOGLE_API_KEY:
     raise RuntimeError("Missing GOOGLE_API_KEY")
@@ -25,12 +25,17 @@ async def process_and_save(data: dict):
             input=json.dumps(input_data)
         )
 
-
-        await Message.create(
-            channel_id=int(channel_id),
-            message=report.content,
-            is_system=True
-        )
+        session = db.get_session()
+        try:
+            msg = Message(
+                channel_id=int(channel_id),
+                message=json.dumps(workflow_response),
+                is_system=1
+            )
+            session.add(msg)
+            session.commit()
+        finally:
+            session.close()
 
         print(f"[SUCCESS] Channel {channel_id} processed")
 
@@ -46,7 +51,12 @@ def sync_handler(data: dict):
 def main():
     print("[BOOT] Worker starting...")
 
-    asyncio.run(db.init())
+    try:
+        asyncio.run(db.init())
+        print("[DB] PostgreSQL connected")
+    except Exception as e:
+        print(f"[DB WARNING] Could not connect to PostgreSQL: {e}")
+
     redis_bus.start_worker("task_channel", sync_handler)
 
     print("[LISTENING] task_channel")
@@ -55,7 +65,10 @@ def main():
             pass
     except KeyboardInterrupt:
         print("[SHUTDOWN] Closing DB connections...")
-        asyncio.run(db.close())
+        try:
+            asyncio.run(db.close())
+        except Exception:
+            pass
 
 
 if __name__ == "__main__":

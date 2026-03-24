@@ -1,8 +1,12 @@
-from tortoise import Tortoise
-from src.utils.settings import config
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from utils.settings import config
+from .models.models import Base
+from typing import Optional
+
 
 class PostgresDB:
-    _instance: "PostgresDB" | None = None
+    _instance: Optional["PostgresDB"] = None
 
     def __new__(cls):
         if cls._instance is None:
@@ -12,31 +16,24 @@ class PostgresDB:
     def __init__(self):
         if hasattr(self, "_initialized") and self._initialized:
             return
-        self.database_url = (
-            f"postgres://{config.POSTGRES_USER}:"
-            f"{config.POSTGRES_PASSWORD}@"
-            f"{config.POSTGRES_HOST}:{config.POSTGRES_PORT}/"
-            f"{config.POSTGRES_DB}"
-        )
-        self.tortoise_config = {
-            "connections": {"default": self.database_url},
-            "apps": {
-                "models": {
-                    "models": ["src.api.models.models"],
-                    "default_connection": "default",
-                }
-            },
-        }
+        
+        url = f"postgresql://{config.POSTGRES_USER}:{config.POSTGRES_PASSWORD}@{config.POSTGRES_HOST}:{config.POSTGRES_PORT}/{config.POSTGRES_DB}"
+        self.engine = create_engine(url, echo=False)
+        self.SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=self.engine)
+        Base.metadata.create_all(bind=self.engine)
         self._initialized = True
+        print(f"[DB] Connected to PostgreSQL")
 
-    async def init(self):
-        await Tortoise.init(config=self.tortoise_config)
-        await Tortoise.generate_schemas()
-        print(f"[PG] Connected to {self.database_url}")
-
-    async def close(self):
-        await Tortoise.close_connections()
-        print("[PG] Connections closed")
+    def get_session(self):
+        return self.SessionLocal()
 
 
 db = PostgresDB()
+
+
+def get_db():
+    session = db.get_session()
+    try:
+        yield session
+    finally:
+        session.close()

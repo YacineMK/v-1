@@ -1,10 +1,11 @@
 import redis
 import json
 import threading
-from src.utils.settings import config
+from typing import Optional
+from utils.settings import config
 
 class RedisBus:
-    _instance: "RedisBus" | None = None
+    _instance: Optional["RedisBus"] = None
 
     def __new__(cls):
         if cls._instance is None:
@@ -17,8 +18,8 @@ class RedisBus:
         self.host = host or config.REDIS_HOST
         self.port = port or config.REDIS_PORT
         self.db = db or config.REDIS_DB
-        self.client: redis.Redis | None = None
-        self.pubsub: redis.client.PubSub | None = None
+        self.client: Optional[redis.Redis] = None
+        self.pubsub: Optional[redis.client.PubSub] = None
         self._initialized = True
 
     def connect(self):
@@ -37,13 +38,11 @@ class RedisBus:
         if not self.client:
             raise RuntimeError("Redis not connected")
         self.client.publish(channel, json.dumps(message))
-        print(f"[REDIS] Published to {channel}: {message}")
 
     def _listen(self, channel: str, handler):
         if not self.pubsub:
             raise RuntimeError("Redis not connected")
         self.pubsub.subscribe(channel)
-        print(f"[REDIS] Subscribed to {channel}")
         for msg in self.pubsub.listen():
             if msg["type"] == "message":
                 try:
@@ -59,7 +58,6 @@ class RedisBus:
             daemon=True
         )
         thread.start()
-        print(f"[REDIS] Worker started for {channel}")
 
 
 redis_bus = RedisBus()
