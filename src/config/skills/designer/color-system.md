@@ -1,153 +1,128 @@
 ---
 name: color-system
 description: >
-  Use this skill to generate a complete HSL-based color system for a UI project. Trigger whenever
-  a design system needs color tokens, palette generation, semantic color roles, dark mode colors,
-  brand color derivation, or color contrast validation. Always use this skill before generating
-  any design tokens — never invent color values without following these rules. Use for any vibe:
-  modern, minimal, luxury, playful, corporate.
+  Generate complete OKLCH color tokens for LIGHT MODE (primary) and optional dark mode.
+  OKLCH format ONLY: oklch(L C H) where L=lightness, C=chroma, H=hue.
+  Light/white mode is the default design target. Dark mode only if project_spec.dark_mode: true.
+  Never use HSL, hex, or rgb — OKLCH only.
 ---
 
-# Color System
+# Color System — OKLCH Format
 
-Generates a complete, mathematically coherent HSL color system with semantic roles,
-light/dark mode tokens, and brand personality baked into every decision.
+## Reference: OKLCH Color Space
 
----
+```
+oklch(L C H)
+  L = Lightness   0 (black) → 1 (white)
+  C = Chroma      0 (gray) → ~0.37 (vivid colors)
+  H = Hue angle   0–360° (Red 0 · Yellow 60 · Green 120 · Blue 240 · Violet 300)
 
-## Step 1 — Derive Brand Hue from Vibe + Industry
+HUE QUICK REFERENCE:
+  0/360=Red · 30=Orange · 60=Yellow · 90=Lime
+  120=Green · 150=Cyan · 180=Teal · 210=Sky
+  240=Blue · 270=Violet · 300=Magenta
 
-Every palette starts from ONE anchor hue. Derive it from the vibe × industry intersection:
+SATURATION TIPS:
+  - Pure gray/neutral: C = 0 or very low (0–0.01)
+  - Muted/pastel:      C = 0.08–0.12
+  - Normal/standard:   C = 0.15–0.20
+  - Vivid/saturated:   C = 0.25–0.37
+```
+
+## Step 1 — Anchor Hue from Vibe × Industry
 
 | Vibe | Beauty | Tech | Fashion | Fitness | Food | Education |
 |---|---|---|---|---|---|---|
-| `modern` | 330–350 (rose) | 220–240 (blue) | 200–220 (slate) | 15–25 (orange) | 25–35 (amber) | 210–230 (indigo) |
-| `minimal` | 340–355 (blush) | 215–225 (steel) | 0–10 (warm gray) | 20–30 (terra) | 30–40 (sand) | 220–235 (cool) |
-| `luxury` | 280–300 (violet) | 240–260 (deep indigo) | 35–45 (gold) | 345–355 (crimson) | 45–55 (champagne) | 250–265 (sapphire) |
-| `playful` | 350–10 (coral) | 180–200 (cyan) | 150–170 (mint) | 355–15 (red) | 25–40 (warm orange) | 160–180 (teal) |
-| `corporate` | 210–225 (blue) | 220–235 (navy) | 200–215 (slate) | 215–230 (blue) | 180–200 (teal) | 215–230 (blue) |
+| modern | 330–350 | 220–240 | 200–220 | 15–25 | 25–35 | 210–230 |
+| minimal | 340–355 | 215–225 | 0–10 | 20–30 | 30–40 | 220–235 |
+| luxury | 280–300 | 240–260 | 35–45 | 345–355 | 45–55 | 250–265 |
+| playful | 350–10 | 180–200 | 150–170 | 355–15 | 25–40 | 160–180 |
+| corporate | 210–225 | 220–235 | 200–215 | 215–230 | 180–200 | 215–230 |
 
----
-
-## Step 2 — Build the Full Palette from Anchor Hue
-
-From anchor hue H, generate the full scale. All values in HSL format: `H S% L%`
-
-### Brand Scale (10 steps)
-```
-50:  H  saturation×0.3  97%   ← near white tint
-100: H  saturation×0.4  94%
-200: H  saturation×0.5  87%
-300: H  saturation×0.7  76%
-400: H  saturation×0.85 64%
-500: H  saturation       52%   ← base brand color
-600: H  saturation×1.05 42%
-700: H  saturation×1.1  33%
-800: H  saturation×1.1  23%
-900: H  saturation×1.1  15%
-950: H  saturation×1.0  10%   ← near black shade
-```
-
-### Saturation by vibe:
-- `luxury` → 70–85% (rich, saturated)
-- `modern` → 55–70% (confident)
-- `minimal` → 20–40% (muted, desaturated)
-- `playful` → 75–90% (vibrant)
-- `corporate` → 50–65% (trustworthy)
-
-### Neutral Scale (always cool-shifted by +5–10° from brand hue)
-Same 10-step structure but S = 8–15% (near-gray)
-
-### Semantic Colors
-Generate independently from brand:
-- `success`: H=142, S=70%, scale 50→950
-- `warning`: H=38, S=90%, scale 50→950
-- `error`: H=0, S=75%, scale 50→950
-- `info`: H=200, S=70%, scale 50→950
-
----
-
-## Step 3 — Assign Semantic Roles (CSS Variables)
-
-Map scale values to semantic roles for light mode:
+## Step 2 — Brand Chroma & Lightness by Vibe
 
 ```
---background:        neutral-50  (page background)
---foreground:        neutral-950 (primary text)
---card:              neutral-50  (card surface)
---card-foreground:   neutral-950
---popover:           neutral-50
---popover-foreground:neutral-950
---primary:           brand-600   (main CTA, buttons)
---primary-foreground:neutral-50
---secondary:         neutral-100 (secondary surfaces)
---secondary-foreground: neutral-900
---muted:             neutral-100 (disabled, placeholder areas)
---muted-foreground:  neutral-500
---accent:            brand-100   (hover states, highlights)
---accent-foreground: brand-900
---destructive:       error-600
+Chroma (saturation equivalent):
+  luxury:     0.12–0.18   (refined, not garish)
+  modern:     0.15–0.22   (vibrant but professional)
+  minimal:    0.08–0.12   (subtle, desaturated)
+  playful:    0.22–0.30   (bold, energetic)
+  corporate:  0.12–0.18   (trustworthy, balanced)
+
+Lightness for brand color scale (from darkest to lightest):
+  800: L = 0.30–0.40 (dark variant)
+  700: L = 0.40–0.50 (darker)
+  600: L = 0.50–0.60 (base/standard)
+  500: L = 0.60–0.70 (lighter)
+  400: L = 0.70–0.80 (light)
+  300: L = 0.80–0.90 (very light)
+  200: L = 0.90–0.95 (pale)
+  100: L = 0.95–0.98 (almost white)
+```
+
+## Step 3 — Light Mode Semantic Roles (ALWAYS generate in OKLCH)
+
+Clean, bright, accessible colors for white/light background:
+
+```
+--background:          oklch(0.98 0.01 0)     ← near-white
+--foreground:          oklch(0.15 0.02 220)   ← near-black + slight blue tint
+--card:                oklch(0.99 0.01 0)     ← slightly brighter than background
+--card-foreground:     neutral-950
+--primary:             brand-600
+--primary-foreground:  neutral-50
+--secondary:           neutral-100
+--secondary-foreground:neutral-900
+--muted:               neutral-100
+--muted-foreground:    neutral-500
+--accent:              brand-100
+--accent-foreground:   brand-900
+--destructive:         error-600
 --destructive-foreground: neutral-50
---border:            neutral-200
---input:             neutral-200
---ring:              brand-500
+--border:              neutral-200
+--input:               neutral-200
+--ring:                brand-500
+--popover:             neutral-50
+--popover-foreground:  neutral-950
 ```
 
-### Adjustments by vibe:
-- `luxury`: `--primary` = brand-700 (darker, more weight), `--background` = neutral-950 (dark base), swap to dark-default
-- `minimal`: `--primary` = brand-500, `--border` = neutral-150 (very subtle)
-- `playful`: `--primary` = brand-500, `--accent` = complementary hue (H+120°) at 400
-- `corporate`: `--primary` = brand-700, `--ring` uses 3px width
+Vibe adjustments:
+- luxury → --primary: brand-700 · --background: neutral-950 (dark-first)
+- minimal → --primary: brand-500 · --border: neutral-150
+- playful → --accent: complementary hue (H+120°) at 400
 
----
+## Step 4 — Dark Mode Tokens (ONLY if dark_mode: true in project_spec)
 
-## Step 4 — Dark Mode Token Derivation
-
-Dark mode is NOT just inverting light mode. Follow these rules:
+Skip this step if dark_mode: false (default). If dark mode requested:
 
 ```
---background:        neutral-950  ← near-black, NOT pure black
---foreground:        neutral-50
---card:              neutral-900  ← slightly lighter than bg for layering
---card-foreground:   neutral-100
---primary:           brand-400    ← LIGHTER than light mode primary (maintains contrast)
---primary-foreground:neutral-950
---secondary:         neutral-800
---secondary-foreground: neutral-200
---muted:             neutral-800
---muted-foreground:  neutral-400
---accent:            brand-900    ← dark tint of brand
---accent-foreground: brand-100
---border:            neutral-800  ← subtle but visible
---input:             neutral-800
---ring:              brand-400
+--background:          neutral-950  ← never pure black
+--foreground:          neutral-50
+--card:                neutral-900  ← +3% lighter than bg
+--primary:             brand-400    ← LIGHTER than light (dark_L = light_L + 20–25%)
+--primary-foreground:  neutral-950
+--secondary:           neutral-800
+--secondary-foreground:neutral-200
+--muted:               neutral-800
+--muted-foreground:    neutral-400
+--accent:              brand-900
+--accent-foreground:   brand-100
+--border:              neutral-800
+--input:               neutral-800
+--ring:                brand-400
 ```
 
-### Dark mode rules:
-- Never use pure black (#000) for backgrounds — use neutral-950 (HSL: H 10% 5–7%)
-- Never use pure white for text — use neutral-50 (HSL: H 5% 97–98%)
-- Surfaces must layer: bg → card → popover each 3–5% lighter
-- Colored elements go LIGHTER on dark (brand-400 instead of brand-600)
-- Borders become more transparent, not brighter
-
----
+Surface elevation in dark mode (each level +3–4% lightness):
+```
+--surface-0: H S% 6%   ← page bg
+--surface-1: H S% 10%  ← cards
+--surface-2: H S% 14%  ← popovers/modals
+--surface-3: H S% 18%  ← tooltips/menus
+```
 
 ## Step 5 — Contrast Validation
-
-Before finalizing, check all text/background pairs:
-- Body text on background: minimum **4.5:1** (WCAG AA)
-- Large text / headings: minimum **3:1**
-- Interactive elements (buttons): minimum **3:1** for border/background
-- Placeholder text on input: minimum **3:1**
-
-Formula for HSL contrast estimate:
-- Light L% = 97–80 → relative luminance ≈ 0.85–0.60
-- Mid L% = 52–40 → relative luminance ≈ 0.20–0.13
-- Dark L% = 15–5 → relative luminance ≈ 0.02–0.005
-
-If contrast fails → shift lightness of the token by ±5% until it passes.
-
----
+Body text on bg: min 4.5:1 (WCAG AA) · Headings: min 3:1 · Buttons: min 3:1
+If fail → shift lightness ±5% until pass.
 
 ## Output Format
 
@@ -155,7 +130,6 @@ If contrast fails → shift lightness of the token by ±5% until it passes.
 {
   "anchor_hue": 220,
   "saturation": 65,
-  "vibe_rationale": "Modern tech — confident blue, mid saturation",
   "light_mode": {
     "--background": "220 20% 98%",
     "--foreground": "220 15% 8%",

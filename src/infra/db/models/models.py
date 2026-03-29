@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, Text
+from sqlalchemy import Column, Integer, String, DateTime, Text, Boolean
 from sqlalchemy.ext.declarative import declarative_base
 from datetime import datetime
 from pydantic import BaseModel
@@ -21,7 +21,7 @@ class Message(Base):
     id = Column(Integer, primary_key=True, index=True)
     channel_id = Column(Integer, index=True)
     message = Column(Text)
-    is_system = Column(Integer, default=0)
+    is_system = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
@@ -38,12 +38,12 @@ class ChatResponse(BaseModel):
 class MessageCreate(BaseModel):
     channel_id: int
     message: str
-    is_system: int = 0
+    is_system: bool = False
 
 
 class MessageResponse(BaseModel):
     id: int
     channel_id: int
     message: str
-    is_system: int
+    is_system: bool
     created_at: datetime

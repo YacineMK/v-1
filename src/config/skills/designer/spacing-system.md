@@ -1,137 +1,115 @@
 ---
 name: spacing-system
 description: >
-  Create a consistent spacing system based on a base unit with contextual application rules.
-  Use this skill whenever spacing tokens, padding values, gap sizes, section margins, or layout
-  rhythm need to be defined. Always trigger before generating any layout rules or component
-  spacing — never use arbitrary spacing values. Essential for any design system generation.
+  Create consistent spacing tokens with contextual application rules.
+  Always trigger before any layout or component spacing. Never use arbitrary values.
 ---
- 
+
 # Spacing System
- 
-Expert spacing system generation for consistent, harmonious interfaces.
- 
----
- 
-## Base Unit Selection
- 
-Choose base unit based on vibe:
-- `minimal`, `luxury` → **4px base** (tighter, more refined)
-- `modern`, `corporate` → **8px base** (standard, clean)
-- `playful` → **8px base** with looser application (+1 step up throughout)
- 
+
+## Base Unit
+
+- luxury · minimal → 4px base (refined, tighter)
+- modern · corporate → 8px base (standard)
+- playful → 8px base with +1 step generosity throughout
+
 ## Scale
- 
+
 ```
-2xs:  2px   (0.125rem)  — hairline, icon internal nudges
-xs:   4px   (0.25rem)   — tight icon padding, badge internal
-sm:   8px   (0.5rem)    — input internal, tag padding, tight list gap
-md:   16px  (1rem)      — default component padding, button padding
-lg:   24px  (1.5rem)    — card padding, section internal gap
-xl:   32px  (2rem)      — section padding mobile, component stack gap
-2xl:  48px  (3rem)      — section padding desktop, hero padding
-3xl:  64px  (4rem)      — large section padding, page-level breathing
-4xl:  96px  (6rem)      — hero top padding, full-bleed section padding
-5xl:  128px (8rem)      — maximum section padding for luxury/minimal
+2xs:  2px   (0.125rem) — hairline, icon nudges
+xs:   4px   (0.25rem)  — badge internal, tight icon padding
+sm:   8px   (0.5rem)   — input internal, list gap, tag padding
+md:   16px  (1rem)     — default component padding, button padding
+lg:   24px  (1.5rem)   — card padding, section internal gap
+xl:   32px  (2rem)     — section padding mobile, component stack gap
+2xl:  48px  (3rem)     — section padding desktop, hero padding
+3xl:  64px  (4rem)     — large section, page breathing
+4xl:  96px  (6rem)     — hero top padding, full-bleed section
+5xl:  128px (8rem)     — max section padding for luxury/minimal
 ```
- 
----
- 
-## Spacing Types
- 
-### Inset (padding inside containers)
-- **Equal**: same on all sides — use for cards, badges, chips
-- **Squish**: vertical < horizontal — use for buttons: `8px 16px`, `12px 24px`
-- **Stretch**: vertical > horizontal — use for tall callout blocks
- 
-### Stack (vertical space between stacked elements)
-- Micro stack: xs (4px) — between label and input
-- Tight stack: sm (8px) — between list items, between icon and text
-- Default stack: md (16px) — between form fields, between card elements
-- Section stack: lg–xl (24–32px) — between distinct content blocks on a page
-- Page stack: 2xl–3xl (48–64px) — between page sections
- 
-### Inline (horizontal space between inline elements)
-- Icon + label: xs–sm (4–8px)
-- Button group: sm–md (8–16px)
-- Nav items: md–lg (16–24px)
-- Card grid gap: lg–xl (24–32px)
- 
-### Grid Gap
-- Compact grid (data/table): sm (8px)
-- Standard card grid: lg (24px)
-- Feature section grid: xl (32px)
-- Bento grid: xl–2xl (32–48px)
- 
----
- 
+
 ## Density Modes
- 
-| Mode | Adjustment | Use when |
+
+| Vibe | Mode | Adjustment |
 |---|---|---|
-| Compact | −1 step throughout | Data-heavy, dashboard, product grid |
-| Comfortable | Default scale | Standard pages, landing |
-| Spacious | +1 step throughout | Reading pages, about, luxury brand |
- 
-Apply to vibe:
-- `luxury`, `minimal` → Spacious by default
-- `corporate` → Comfortable by default
-- `playful` → Comfortable+ (generous internal padding)
-- `modern` → Comfortable by default
- 
----
- 
+| luxury · minimal | Spacious | +1 step throughout |
+| modern · corporate | Comfortable | default scale |
+| playful | Comfortable+ | generous internal, tighter external |
+
 ## Section Spacing by Breakpoint
- 
+
 ```
-Mobile  (< 640px):  section py = 2xl (48px),  section px = md (16px)
-Tablet  (640–1024): section py = 3xl (64px),  section px = xl (32px)
-Desktop (> 1024px): section py = 4xl (96px),  section px = 2xl (48px)
-Wide    (> 1280px): section py = 5xl (128px), section px = 3xl (64px)
+Mobile  <640px:   py-12 (48px)  px-4 (16px)
+Tablet  640–1024: py-16 (64px)  px-8 (32px)
+Desktop >1024px:  py-24 (96px)  px-12 (48px)
+Wide    >1280px:  py-32 (128px) px-16 (64px)
 ```
- 
----
- 
-## Component-Level Spacing Rules
- 
+
+Luxury/minimal: add one extra step (py-32 desktop, py-40 wide).
+
+## Component-Level Spacing
+
 | Component | Padding | Internal gap |
 |---|---|---|
-| Button (sm) | 6px 12px | — |
-| Button (md) | 8px 20px | — |
-| Button (lg) | 12px 28px | — |
-| Card | lg (24px) | md (16px) between elements |
-| Input | sm–md (8–12px vertical, 12–16px horizontal) | — |
-| Badge/Tag | 2px 8px | — |
-| Modal | xl (32px) | lg (24px) between sections |
-| Navbar | md–lg (16–24px vertical) | xl (32px) between items |
-| Hero section | 4xl–5xl (96–128px vertical) | xl (32px) between elements |
-| Feature grid | 2xl (48px) section padding | xl (32px) gap |
- 
----
- 
+| Button sm | 6px 12px | — |
+| Button md | 8px 20px | — |
+| Button lg | 12px 28px | — |
+| Card | 24px (lg) | 16px between elements |
+| Input | 8–12px vertical · 12–16px horizontal | — |
+| Badge | 2px 8px | — |
+| Modal | 32px (xl) | 24px between sections |
+| Navbar | 16–24px vertical | 32px between items |
+| Hero section | 96–128px vertical | 32px between elements |
+| Feature grid | 48px section padding | 32px gap |
+| Footer | 48px top · 32px bottom | 32px between columns |
+| Cart sheet items | 16px padding | 12px gap between items |
+
+## Grid Gaps
+
+```
+Compact (data/tables):   8px  (sm)
+Standard card grid:      24px (lg)
+Feature section:         32px (xl)
+Bento grid:              32–48px (xl–2xl)
+Footer columns:          32px (xl)
+```
+
+## Stack Rules
+
+```
+Micro stack:   4px  — label + input
+Tight stack:   8px  — list items, icon + text
+Default stack: 16px — form fields, card elements
+Section stack: 24–32px — content blocks on page
+Page stack:    48–64px — page sections
+Hero stack:    32px — badge → h1 → subtext → CTA
+```
+
 ## Output Format
- 
+
 ```json
 {
   "base_unit": "8px",
-  "density_mode": "comfortable",
+  "density": "comfortable",
   "scale": {
     "2xs": "2px", "xs": "4px", "sm": "8px", "md": "16px",
-    "lg": "24px", "xl": "32px", "2xl": "48px", "3xl": "64px",
-    "4xl": "96px", "5xl": "128px"
+    "lg": "24px", "xl": "32px", "2xl": "48px",
+    "3xl": "64px", "4xl": "96px", "5xl": "128px"
   },
   "section_spacing": {
-    "mobile": { "py": "48px", "px": "16px" },
-    "tablet": { "py": "64px", "px": "32px" },
-    "desktop": { "py": "96px", "px": "48px" }
+    "mobile":   { "py": "48px", "px": "16px" },
+    "tablet":   { "py": "64px", "px": "32px" },
+    "desktop":  { "py": "96px", "px": "48px" },
+    "wide":     { "py": "128px", "px": "64px" }
   },
   "component_spacing": {
     "card_padding": "24px",
     "button_md": "8px 20px",
     "input_padding": "10px 14px",
     "grid_gap": "24px",
-    "stack_default": "16px"
+    "stack_default": "16px",
+    "hero_stack": "32px",
+    "footer_col_gap": "32px"
   }
 }
 ```
- 

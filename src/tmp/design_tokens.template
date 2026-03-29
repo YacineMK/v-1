@@ -1,0 +1,11 @@
+:root {
+{vars_light}
+  --font-heading: {font_heading};
+  --font-body: {font_body};
+  --font-technical: {font_technical};
+  --radius: {radius};
+}
+
+.dark {
+{vars_dark}
+}

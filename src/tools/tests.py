@@ -1,15 +1,22 @@
 import subprocess
 import os
 import json
+from pathlib import Path
 from agno.tools import Toolkit
+from dotenv import load_dotenv
+from utils.settings import config
+
+load_dotenv()
 
 class Tests(Toolkit):
-    def __init__(self, project_dir="/home/soyed/Documents/workspaces/app", **kwargs):
+    def __init__(self, project_dir: str = None, **kwargs):
         super().__init__(name="tests_manager")
+        # Use provided project_dir, fallback to config.PROJECT_DIR
+        if project_dir is None:
+            project_dir = str(config.PROJECT_DIR)
         self.project_dir = os.path.expanduser(project_dir)
         
         self.register(self.run_build_test)
-        self.register(self.run_dev_test)
         self.register(self.run_lint_test)
         self.register(self.run_type_check)
         self.register(self.run_all)
@@ -35,9 +42,6 @@ class Tests(Toolkit):
         """Run build test locally."""
         return self._run_local_command("pnpm build")
 
-    def run_dev_test(self) -> str:
-        """Run dev test locally."""
-        return self._run_local_command("pnpm dev")
     
     def run_lint_test(self) -> str:
         """Run lint test locally."""
@@ -49,11 +53,13 @@ class Tests(Toolkit):
 
     def run_all(self) -> str:
         """Run all test suite steps (build and dev) in docker and return logs."""
-        import json
         build_result = json.loads(self.run_build_test())
-        dev_result = json.loads(self.run_dev_test())
+        type_check_result = json.loads(self.run_type_check())
+        lint_result = json.loads(self.run_lint_test())
+        
 
         return json.dumps({
             "build": build_result,
-            "dev": dev_result
+            "type_check": type_check_result,
+            "lint": lint_result
         })

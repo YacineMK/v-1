@@ -6,25 +6,10 @@ from pydantic import RootModel
 TypeEnum = Literal["single_product", "multi_product", "service"]
 IndustryEnum = Literal["fitness", "beauty", "tech", "fashion", "food", "education", "other"]
 GoalEnum = Literal["sell_product", "generate_leads", "book_calls", "subscribe"]
-PageEnum = Literal[
-    "landing",
-    "products",
-    "checkout_success",
-    "checkout_fail",
-    "about",
-    "other"
-]
+PageEnum = Literal["landing", "products", "checkout_success", "checkout_fail", "about", "other"]
 DataSourceEnum = Literal["mock_data", "shop_api"]
-
-IntentEnum = Literal[
-    "design_change",
-    "content_change",
-    "structure_change",
-    "bug_fix"
-]
-
+IntentEnum = Literal["design_change", "content_change", "structure_change", "bug_fix"]
 AgentEnum = Literal["planner", "designer", "coder", "qa"]
-
 VibeEnum = Literal["modern", "minimal", "luxury", "playful", "corporate"]
 
 
@@ -48,7 +33,6 @@ class ProjectSpec(BaseModel):
     goal: GoalEnum
     pages_required: List[PageEnum]
     data_source: DataSourceEnum
-
     vibe: Optional[VibeEnum] = None
     color_preference: Optional[str] = None
     target_audience: Optional[str] = None
@@ -59,14 +43,11 @@ class ProjectSpec(BaseModel):
     def validate_pages(cls, v, info):
         if "landing" not in v:
             raise ValueError("landing page is required")
-
         if "checkout_success" in v or "checkout_fail" in v:
             if not ("checkout_success" in v and "checkout_fail" in v):
                 raise ValueError("both checkout_success and checkout_fail must be included")
-
         if info.data.get("type") == "multi_product" and "products" not in v:
             raise ValueError("multi_product requires products page")
-
         return v
 
 
@@ -106,9 +87,8 @@ class ModifyProjectOutput(BaseModel):
 
 class BlockedOutput(BaseModel):
     status: Literal["blocked"]
-    reason: Literal["dashboard_not_supported"]
+    reason: Literal["dashboard_not_supported", "prompt_injection_attempt"]
     message: str
-
 
 
 class OrchestratorOutput(RootModel):

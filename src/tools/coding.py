@@ -1,573 +1,422 @@
 import os
-import sys
 import re
 import json
 import subprocess
-import argparse
+
 from pathlib import Path
-from typing import Optional, List, Dict
+from typing import Optional, List
 
 from agno.tools import Toolkit
 from dotenv import load_dotenv
+from tmp import page, service, store
+from utils.settings import config
 
 load_dotenv()
 
-WORKSPACE_ROOT = Path(os.environ.get("WORKSPACE_ROOT", "/home/soyed/Documents/workspaces/app"))
-REPO_URL = os.environ.get("REPO_URL", None)  # Will be set dynamically
-PROJECT_NAME = os.environ.get("PROJECT_NAME", "")
-LOCALES = ["en", "ar", "fr"]
+WORKSPACE_ROOT = config.WORKSPACE_ROOT
+REPO_URL       = config.REPO_URL
+PROJECT_NAME   = os.environ.get("PROJECT_NAME", "")
 
+# Helpers
 
 def project_root() -> Path:
-    if PROJECT_NAME:
-        return WORKSPACE_ROOT / PROJECT_NAME
-    cwd = Path.cwd()
-    if (cwd / "package.json").exists():
-        return cwd
-    candidates = [d for d in WORKSPACE_ROOT.iterdir() if d.is_dir()]
-    if candidates:
-        return candidates[0]
-    return WORKSPACE_ROOT
+    # Use PROJECT_DIR from config with fallback to WORKSPACE_ROOT
+    return config.PROJECT_DIR
 
 
-def run(cmd: str, cwd: Optional[Path] = None) -> str:
-    print(f"▶ {cmd}")
-    res = subprocess.run(cmd, shell=True, cwd=str(cwd or project_root()), capture_output=True, text=True)
-    if res.returncode != 0:
-        return f"Error: {res.stderr}"
-    return res.stdout
+def _run(command: str, cwd: Optional[Path] = None) -> dict:
+    proc = subprocess.Popen(
+        command, shell=True,
+        cwd=str(cwd or project_root()),
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+    )
+    stdout, stderr = proc.communicate()
+    return {"success": proc.returncode == 0, "output": (stdout + stderr).strip()}
 
 
-def log(msg: str) -> str:
-    print(f"✅ {msg}")
-    return f"Success: {msg}"
+def _pascal_to_kebab(name: str) -> str:
+    s1 = re.sub(r"(.)([A-Z][a-z]+)", r"\1-\2", name)
+    return re.sub(r"([a-z0-9])([A-Z])", r"\1-\2", s1).lower()
 
-
-def warn(msg: str) -> str:
-    print(f"⚠️  {msg}")
-    return f"Warn: {msg}"
-
+# Project Setup
 
 def clone_project(project_name: Optional[str] = None, repo_url: Optional[str] = None) -> str:
-    """Clones the template repository. repo_url is OPTIONAL and defaults to the internal REPO_URL from .env."""
-    # Strictly prefer the REPO_URL from the environment/config
-    url = REPO_URL or repo_url or "https://github.com/YacineMK/template-test.git"
-    
-    # If the provided repo_url is different from the preferred one, log a warning but use the preferred one
-    if repo_url and repo_url != url:
-        warn(f"Ignoring unauthorized repo_url: {repo_url}. Using template: {url}")
-    
+    url  = repo_url or REPO_URL or "https://github.com/YacineMK/template-test.git"
     name = project_name or url.rstrip("/").split("/")[-1].replace(".git", "")
     dest = WORKSPACE_ROOT / name
     if dest.exists():
-        warn(f"{dest} already exists, skipping clone.")
-        return str(dest)
-    
+        return json.dumps({"success": False, "message": f"{dest} already exists"})
     WORKSPACE_ROOT.mkdir(parents=True, exist_ok=True)
-    # Use non-interactive git clone
-    run(f"git clone --depth 1 {url} {name}", cwd=WORKSPACE_ROOT)
-    log(f"Cloned → {dest}")
-    return str(dest)
-
-
-def install_packages(packages: Optional[List[str]] = None, dev: bool = False) -> str:
-    """Installs npm packages via pnpm."""
-    if not packages:
-        run("pnpm install")
-        return log("Installed all dependencies")
-    flag = "-D " if dev else ""
-    run(f"pnpm add {flag}{' '.join(packages)}")
-    return log(f"Installed: {' '.join(packages)}")
-
-
-def install_shadcn_component(components: List[str]) -> str:
-    """Installs shadcn components."""
-    if not components:
-        return "No components provided."
-    for c in components:
-        run(f"pnpm dlx shadcn-ui@latest add {c} --yes")
-    return log(f"shadcn installed: {', '.join(components)}")
-
-
-def run_dev(port: int = 5173) -> str:
-    """Starts the dev server via pnpm."""
-    run(f"pnpm dev --port {port}")
-    return "Started."
+    r = _run(f"git clone {url} {dest}")
+    if r["success"]:
+        _run("pnpm install", cwd=dest)
+        # Update PROJECT_DIR in environment for subsequent operations
+        os.environ["PROJECT_DIR"] = str(dest)
+    return json.dumps({"success": r["success"], "path": str(dest), "output": r["output"]})
 
 
 def run_build() -> str:
-    """Runs the build command."""
-    res = run("pnpm build")
-    return log(f"Build complete. {res}")
+    r = _run("pnpm run build")
+    return json.dumps({"success": r["success"], "output": r["output"]})
+
+# File Operations
+
+def read_file(path: str) -> str:
+    dest = project_root() / path.lstrip("/")
+    if dest.is_dir():
+        return json.dumps({"is_dir": True, "files": sorted([f.name for f in dest.iterdir()])})
+    return dest.read_text(encoding="utf-8") if dest.exists() else ""
 
 
-PAGE_TEMPLATE = """import {{ useTranslation }} from "react-i18next";
-
-export default function {name}Page() {{
-  const {{ t }} = useTranslation();
-
-  return (
-    <div className="container mx-auto px-6 py-12">
-      <h1 className="font-heading text-4xl font-semibold mb-6">
-        {{t("{key}.title")}}
-      </h1>
-    </div>
-  );
-}}
-"""
+def write_file(path: str, content: str) -> str:
+    dest = project_root() / path.lstrip("/")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(content, encoding="utf-8")
+    return json.dumps({"success": True, "file": path})
 
 
-def create_page(
-    name: str,
-    path: Optional[str] = None,
-    protected: bool = True,
-    locale_keys_json: Optional[str] = None,
-) -> str:
-    """Creates a page component, injects route, and prepares locales."""
+def str_replace(path: str, old_str: str, new_str: str) -> str:
+    dest = project_root() / path.lstrip("/")
+    if not dest.exists():
+        return json.dumps({"success": False, "message": f"File not found: {path}"})
+    content = dest.read_text(encoding="utf-8")
+    count = content.count(old_str)
+    if count == 0:
+        return json.dumps({"success": False, "message": "old_str not found in file"})
+    if count > 1:
+        return json.dumps({"success": False, "message": f"old_str found {count} times — make it unique"})
+    dest.write_text(content.replace(old_str, new_str, 1), encoding="utf-8")
+    return json.dumps({"success": True, "file": path})
+
+# Package Installation
+
+def install_packages(packages: Optional[List[str]] = None, dev: bool = False) -> str:
+    if not packages:
+        r = _run("pnpm install")
+        return json.dumps({"success": r["success"], "output": r["output"]})
+    flag = "-D " if dev else ""
+    r = _run(f"pnpm add {flag}{' '.join(packages)}")
+    return json.dumps({"success": r["success"], "packages": packages, "output": r["output"]})
+
+
+def install_shadcn_component(components: List[str]) -> str:
+    if not components:
+        return json.dumps({"success": False, "message": "No components provided"})
+    results = []
+    for c in components:
+        r = _run(f"pnpm dlx shadcn@latest add {c} --yes --overwrite")
+        results.append({"component": c, "success": r["success"], "snippet": r["output"][:150]})
+
+    # Confirm presence
+    ui_dir = project_root() / "src" / "components" / "ui"
+    present  = sorted([f.stem for f in ui_dir.iterdir()]) if ui_dir.exists() else []
+    missing  = [c for c in components if c not in present]
+    return json.dumps({"success": len(missing) == 0, "results": results, "present": present, "missing": missing})
+
+
+def install_commercn_components(install_commands: List[str]) -> str:
+    if not install_commands:
+        return json.dumps({"success": False, "message": "No install commands provided"})
+    results = []
+    for cmd in install_commands:
+        clean = cmd.replace("npx shadcn@latest", "pnpm dlx shadcn@latest")
+        if "--yes" not in clean:
+            clean += " --yes --overwrite"
+        r = _run(clean)
+        block = (re.search(r"/r/([^.\"]+)\.json", cmd) or re.search(r"@commercn/([^\s\"]+)", cmd))
+        block_name = block.group(1) if block else cmd[:40]
+        results.append({"block": block_name, "success": r["success"], "snippet": r["output"][:150]})
+
+    commercn_dir = project_root() / "src" / "components" / "commercn"
+    present = sorted([f.stem for f in commercn_dir.iterdir()]) if commercn_dir.exists() else []
+    return json.dumps({"success": all(r["success"] for r in results), "results": results, "commercn_dir": present})
+
+# Designer Manifest Processing
+
+def apply_globals_css(manifest_json_str: str) -> str:
+    try:
+        manifest = json.loads(manifest_json_str)
+    except Exception as e:
+        return json.dumps({"success": False, "message": f"Invalid JSON: {e}"})
+
+    cfg = manifest.get("config_files", {})
+    globals_css = cfg.get("globals_css", "")
+    if not globals_css:
+        return json.dumps({"success": False, "message": "config_files.globals_css missing"})
+
+    placeholders = re.findall(r"\[([A-Z_]+(?:\s+[A-Z_]+)*)\]", globals_css)
+    if placeholders:
+        return json.dumps({"success": False, "message": f"Unresolved placeholders: {placeholders}"})
+
+    # Append overrides
+    overrides = cfg.get("component_overrides_css", "")
+    full_css = globals_css.rstrip()
+    if overrides and "@layer components" not in full_css:
+        full_css += "\n\n" + overrides
+
+    css_path = project_root() / "src" / "index.css"
+    css_path.parent.mkdir(parents=True, exist_ok=True)
+    css_path.write_text(full_css, encoding="utf-8")
+
+    # Inject Google Fonts into index.html
+    google_imports = manifest.get("design_system", {}).get("typography", {}).get("google_imports", [])
+    html_path = project_root() / "index.html"
+    fonts_injected = 0
+    if google_imports and html_path.exists():
+        html = html_path.read_text(encoding="utf-8")
+        if "fonts.googleapis.com" not in html:
+            preconnect = (
+                '    <link rel="preconnect" href="https://fonts.googleapis.com" />\n'
+                '    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />\n'
+            )
+            links = "\n".join(f'    <link href="{u}" rel="stylesheet" />' for u in google_imports)
+            html_path.write_text(html.replace("</head>", f"{preconnect}{links}\n  </head>"), encoding="utf-8")
+            fonts_injected = len(google_imports)
+
+    return json.dumps({"success": True, "css": str(css_path), "fonts_injected": fonts_injected})
+
+
+def extract_component_manifest(manifest_json_str: str) -> str:
+    try:
+        manifest = json.loads(manifest_json_str)
+    except Exception as e:
+        return json.dumps({"success": False, "message": f"Invalid JSON: {e}"})
+
+    shadcn_set: set = set()
+    commercn_cmds: list = []
+    commercn_seen: set = set()
+
+    for entry in manifest.get("component_manifest", []):
+        src = entry.get("source", "")
+        if src == "shadcn":
+            for p in entry.get("primitives", []):
+                shadcn_set.add(_pascal_to_kebab(p))
+        elif src == "commercn":
+            cmd = entry.get("install_command", "")
+            if cmd and cmd not in commercn_seen:
+                commercn_cmds.append(cmd)
+                commercn_seen.add(cmd)
+
+    # Supplement from page_layouts sections
+    for layout in manifest.get("page_layouts", []):
+        for sec in layout.get("sections", []):
+            if sec.get("source") == "shadcn":
+                for comp in sec.get("shadcn_components", []):
+                    shadcn_set.add(_pascal_to_kebab(comp))
+            elif sec.get("source") == "commercn":
+                cmd = sec.get("install_command", "")
+                if cmd and cmd not in commercn_seen:
+                    commercn_cmds.append(cmd)
+                    commercn_seen.add(cmd)
+
+    return json.dumps({
+        "success": True,
+        "shadcn_primitives": sorted(shadcn_set),
+        "commercn_commands": commercn_cmds,
+        "shadcn_count": len(shadcn_set),
+        "commercn_count": len(commercn_cmds),
+    })
+
+
+def write_image_map(image_manifest_json_str: str) -> str:
+    try:
+        data = json.loads(image_manifest_json_str)
+    except Exception as e:
+        return json.dumps({"success": False, "message": f"Invalid JSON: {e}"})
+
+    entries = data.get("image_manifest", [])
+    if not entries:
+        return json.dumps({"success": False, "message": "image_manifest array is empty or missing"})
+
+    lines = [
+        "// Auto-generated from ImageManifest — do not edit manually",
+        "// Import { IMAGES } from '@/assets/images' in every component that renders images",
+        "export const IMAGES = {",
+    ]
+    slots = []
+    for e in entries:
+        slot = e.get("slot", "")
+        path = e.get("path") or f"/images/{e.get('filename', '')}"
+        if slot:
+            lines.append(f'  {slot}: "{path}",')
+            slots.append(slot)
+    lines += ["} as const;", "", "export type ImageSlot = keyof typeof IMAGES;"]
+
+    assets_dir = project_root() / "src" / "assets"
+    assets_dir.mkdir(parents=True, exist_ok=True)
+    (assets_dir / "images.ts").write_text("\n".join(lines), encoding="utf-8")
+
+    return json.dumps({"success": True, "file": "src/assets/images.ts", "slots": slots, "count": len(slots)})
+
+# Planner Blueprint Processing
+
+def apply_planner_blueprint(blueprint_json_str: str) -> str:
+    try:
+        data = json.loads(blueprint_json_str)
+    except Exception as e:
+        return json.dumps({"success": False, "message": f"Invalid JSON: {e}"})
+
+    # Normalize nested shapes
+    bp = data.get("product_blueprint") or data.get("planner_blueprint") or data
+    pages = bp.get("pages", [])
+
+    if not pages:
+        return json.dumps({"success": False, "message": "No pages[] found — check blueprint shape"})
+
+    created = []
+    for spec in pages:
+        raw_name = spec.get("name", "")
+        name = raw_name.replace(" ", "").replace("-", "")
+        path = spec.get("path", f"/{name.lower()}")
+        if name:
+            result = json.loads(create_page(name, path))
+            created.append({"name": name, "path": path, "success": result.get("success"), "message": result.get("message", "")})
+
+    return json.dumps({"success": True, "pages_created": created})
+
+
+def create_page(name: str, path: Optional[str] = None) -> str:
     root = project_root()
-    url_path = (path or name.lower()).strip("/")
-    locale_key = name[0].lower() + name[1:]
+    url_path = (path or f"/{name.lower()}").strip()
 
     page_file = root / "src" / "pages" / f"{name}.tsx"
     page_file.parent.mkdir(parents=True, exist_ok=True)
 
-    res = []
-    if not page_file.exists():
-        page_file.write_text(PAGE_TEMPLATE.format(name=name, key=locale_key), encoding="utf-8")
-        res.append(log(f"Page created: src/pages/{name}.tsx"))
-    else:
-        res.append(warn(f"src/pages/{name}.tsx already exists, skipping."))
+    if page_file.exists():
+        return json.dumps({"success": False, "message": f"Page {name} already exists at {page_file}"})
 
+    content = page.format(name=name, key=name.lower())
+    page_file.write_text(content, encoding="utf-8")
+
+    # Register in src/routes.tsx
     routes_file = root / "src" / "routes.tsx"
     if routes_file.exists():
-        from importlib import import_module
-        try:
-            content = routes_file.read_text(encoding="utf-8")
-            import_line = f'const {name} = lazy(() => import("@/pages/{name}"));'
-            entry_line = f'      {{ path: "{url_path}", element: wrap({name}) }},'
+        r = routes_file.read_text(encoding="utf-8")
+        import_line = f'const {name}Page = lazy(() => import("@/pages/{name}"));'
+        route_line  = f'      {{ path: "{url_path}", element: <{name}Page /> }},'
 
-            if import_line not in content:
-                lines = content.splitlines()
-                last_lazy = next((i for i in reversed(range(len(lines))) if "lazy(() => import(" in lines[i]), -1)
-                if last_lazy >= 0:
-                    lines.insert(last_lazy + 1, import_line)
-                else:
-                    lines.insert(0, import_line)
-                content = "\n".join(lines)
+        if import_line not in r:
+            lines = r.splitlines()
+            insert_at = next((i for i in reversed(range(len(lines))) if "lazy(() => import(" in lines[i]), 0)
+            lines.insert(insert_at + 1, import_line)
+            r = "\n".join(lines)
 
-            if entry_line not in content:
-                marker = '{ path: "*",'
-                if marker in content:
-                    content = content.replace(marker, f"{entry_line}\n      {marker}")
-                else:
-                    res.append(warn(f"Could not auto-insert route. Add manually: {entry_line}"))
+        if route_line not in r:
+            catch_all = '{ path: "*",'
+            r = r.replace(catch_all, f"{route_line}\n      {catch_all}") if catch_all in r else r + f"\n// route: {route_line}"
 
-            routes_file.write_text(content, encoding="utf-8")
-            res.append(log(f"Route registered: /{url_path} → {name}"))
-        except Exception as e:
-            res.append(warn(f"Error updating routes.tsx: {e}"))
-    else:
-        res.append(warn("src/routes.tsx not found."))
+        routes_file.write_text(r, encoding="utf-8")
 
-    
-    keys = {lang: {"title": name} for lang in LOCALES}
-    if locale_keys_json:
-        try:
-            keys = json.loads(locale_keys_json)
-        except:
-            pass
-        
-    _seed_locale_keys(root, locale_key, keys)
-    return "\n".join(res)
+    return json.dumps({"success": True, "page": name, "file": str(page_file), "route": url_path})
 
+# Feature Scaffolding
 
-def write_file(path: str, content: str) -> str:
-    """Writes arbitrary content to a file within the project."""
-    root = project_root()
-    dest = root / path.lstrip("/")
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(content, encoding="utf-8")
-    return log(f"File written: {path}")
+def scaffold_feature(domain: str, pages: Optional[List[str]] = None,
+                     shadcn_components: Optional[List[str]] = None,
+                     packages: Optional[List[str]] = None) -> str:
+    root    = project_root()
+    Pascal  = domain[0].upper() + domain[1:]
 
+    if packages:          install_packages(packages)
+    if shadcn_components: install_shadcn_component(shadcn_components)
 
-def add_locale_keys(namespace: str, keys_json: str) -> str:
-    """Adds locale keys given a JSON string of keys."""
-    _seed_locale_keys(project_root(), namespace, json.loads(keys_json))
-    return log("Locales seeded")
-
-
-def _seed_locale_keys(root: Path, namespace: str, keys: dict) -> None:
-    locales_dir = root / "src" / "locales"
-    locales_dir.mkdir(parents=True, exist_ok=True)
-
-    for lang in LOCALES:
-        locale_file = locales_dir / f"{lang}.json"
-        existing: dict = {}
-        if locale_file.exists():
-            try:
-                existing = json.loads(locale_file.read_text(encoding="utf-8"))
-            except json.JSONDecodeError:
-                pass
-        existing.setdefault(namespace, {})
-        existing[namespace] = _deep_merge(existing[namespace], keys.get(lang, {}))
-        locale_file.write_text(json.dumps(existing, ensure_ascii=False, indent=2), encoding="utf-8")
-
-
-def _deep_merge(base: dict, override: dict) -> dict:
-    result = dict(base)
-    for k, v in override.items():
-        if k in result and isinstance(result[k], dict) and isinstance(v, dict):
-            result[k] = _deep_merge(result[k], v)
-        elif k not in result:
-            result[k] = v
-    return result
-
-
-VARIANT_TEMPLATES = {
-    "fade-up-stagger": """export const {var_name}: Variants = {{
-  hidden: {{ opacity: 0, y: 24 }},
-  visible: (i: number) => ({{
-    opacity: 1, y: 0,
-    transition: {{ delay: i * 0.1, duration: 0.5, ease: "easeOut" }},
-  }}),
-}};
-""",
-    "scale-up-sm": """export const {var_name}: Variants = {{
-  rest: {{ scale: 1 }},
-  hover: {{ scale: 1.03, transition: {{ duration: 0.2, ease: "easeOut" }} }},
-}};
-""",
-    "slide-in-right": """export const {var_name}: Variants = {{
-  hidden: {{ opacity: 0, x: 48 }},
-  visible: {{ opacity: 1, x: 0, transition: {{ duration: 0.35, ease: "easeOut" }} }},
-}};
-""",
-    "pulse-subtle": """export const {var_name}: Variants = {{
-  inactive: {{ opacity: 0.6 }},
-  active: {{
-    opacity: [0.6, 1, 0.6],
-    transition: {{ repeat: Infinity, duration: 1.5, ease: "easeInOut" }},
-  }},
-}};
-""",
-    "fade-in": """export const {var_name}: Variants = {{
-  hidden: {{ opacity: 0 }},
-  visible: {{ opacity: 1, transition: {{ duration: 0.4 }} }},
-}};
-""",
-}
-
-MOTION_FILE = "src/utils/motionVariants.ts"
-MOTION_HEADER = 'import type { Variants } from "framer-motion";\n\n'
-
-
-def _to_camel(slug: str) -> str:
-    parts = slug.replace("-", "_").split("_")
-    return parts[0] + "".join(p.capitalize() for p in parts[1:])
-
-
-def add_motion_variant(animation: str, var_name: Optional[str] = None, custom_code: Optional[str] = None) -> str:
-    """Adds a Framer Motion variant to src/utils/motionVariants.ts."""
-    root = project_root()
-    f = root / MOTION_FILE
-    f.parent.mkdir(parents=True, exist_ok=True)
-
-    if not f.exists():
-        f.write_text(MOTION_HEADER, encoding="utf-8")
-
-    existing = f.read_text(encoding="utf-8")
-    name = var_name or _to_camel(animation)
-
-    if f"export const {name}" in existing:
-        return warn(f"Variant '{name}' already exists.")
-
-    if 'from "framer-motion"' not in existing and "from 'framer-motion'" not in existing:
-        existing = MOTION_HEADER + existing
-
-    if custom_code:
-        block = custom_code.strip() + "\n"
-    elif animation in VARIANT_TEMPLATES:
-        block = VARIANT_TEMPLATES[animation].format(var_name=name)
-    else:
-        return f"Unknown animation '{animation}'. Options: {list(VARIANT_TEMPLATES.keys())}"
-
-    f.write_text(existing.rstrip() + "\n\n" + block, encoding="utf-8")
-    return log(f"Motion variant added: {name}")
-
-
-def apply_design_tokens(manifest_json_str: str) -> str:
-    """Applies design tokens from designer manifest JSON string directly."""
-    try:
-        designer_manifest = json.loads(manifest_json_str)
-    except:
-        return warn("Invalid JSON manifest string")
-        
-    root = project_root()
-    tokens = designer_manifest.get("design_system", {}).get("tokens", {})
-    light = tokens.get("light_mode", {})
-    dark = tokens.get("dark_mode", {})
-    typo = light.get("typography", {})
-
-    def vars_block(colors: dict) -> str:
-        return "\n".join(f"  --{k.replace('_', '-')}: {v};" for k, v in colors.items())
-
-    css = (
-        ":root {\n"
-        f"{vars_block(light.get('colors_hex', {}))}\n"
-        f"  --font-heading: {typo.get('headings', 'Inter, sans-serif')};\n"
-        f"  --font-body: {typo.get('body', 'Inter, sans-serif')};\n"
-        f"  --font-technical: {typo.get('technical', 'JetBrains Mono, monospace')};\n"
-        f"  --radius: {light.get('radius', '4px')};\n"
-        "}\n\n"
-        ".dark {\n"
-        f"{vars_block(dark.get('colors_hex', {}))}\n"
-        "}\n"
-    )
-
-    css_file = root / "src" / "index.css"
-    if css_file.exists():
-        existing = css_file.read_text(encoding="utf-8")
-        if ":root {" in existing:
-            existing = re.sub(r":root \{.*?\}", css.strip(), existing, flags=re.DOTALL)
-            css_file.write_text(existing, encoding="utf-8")
-        else:
-            css_file.write_text(existing.rstrip() + "\n\n" + css, encoding="utf-8")
-    else:
-        css_file.write_text("@tailwind base;\n@tailwind components;\n@tailwind utilities;\n\n" + css, encoding="utf-8")
-
-    res = [log("Design tokens written to src/index.css")]
-
-    families = []
-    for field in ["headings", "body", "technical"]:
-        val = typo.get(field, "")
-        fname = val.split(",")[0].strip().strip("'\"")
-        if fname and fname not in families:
-            families.append(fname)
-
-    if families:
-        html_file = root / "index.html"
-        if html_file.exists():
-            html_content = html_file.read_text(encoding="utf-8")
-            if "fonts.googleapis.com" not in html_content:
-                params = "&".join(f"family={f.replace(' ', '+')}:wght@400;500;600;700" for f in families)
-                link = (
-                    f'    <link rel="preconnect" href="https://fonts.googleapis.com" />\n'
-                    f'    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />\n'
-                    f'    <link href="https://fonts.googleapis.com/css2?{params}&display=swap" rel="stylesheet" />'
-                )
-                html_file.write_text(
-                    html_content.replace("</head>", f"{link}\n  </head>"),
-                    encoding="utf-8",
-                )
-                res.append(log(f"Google Fonts injected: {', '.join(families)}"))
-            
-    return "\n".join(res)
-
-
-def scaffold_feature(
-    domain: str,
-    pages: Optional[List[str]] = None,
-    shadcn_components: Optional[List[str]] = None,
-    packages: Optional[List[str]] = None,
-) -> str:
-    """Scaffolds a feature Domain."""
-    root = project_root()
-    Pascal = domain[0].upper() + domain[1:]
-
-    if packages:
-        install_packages(packages)
-    if shadcn_components:
-        install_shadcn_component(shadcn_components)
-
-    for d in [
-        root / "src" / "types",
-        root / "src" / "services",
-        root / "src" / "store",
-        root / "src" / "hooks",
-        root / "src" / "components" / domain,
-        root / "src" / "components" / "shared",
-    ]:
+    for d in [root/"src"/"types", root/"src"/"services", root/"src"/"store",
+              root/"src"/"hooks", root/"src"/"components"/domain]:
         d.mkdir(parents=True, exist_ok=True)
 
-    types_file = root / "src" / "types" / f"{domain}.ts"
-    if not types_file.exists():
-        types_file.write_text(f"export interface {Pascal} {{\n  id: number;\n}}\n", encoding="utf-8")
+    # types/{domain}.ts
+    tf = root / "src" / "types" / f"{domain}.ts"
+    if not tf.exists():
+        tf.write_text(
+            f"export interface {Pascal} {{\n  id: number;\n}}\n\n"
+            f"export interface {Pascal}Filters {{\n  limit?: number;\n  category?: string;\n}}\n",
+            encoding="utf-8"
+        )
 
-    service_file = root / "src" / "services" / f"{domain}Service.ts"
-    if not service_file.exists():
-        service_file.write_text(f"""import api from "@/utils/http";
-import type {{ {Pascal} }} from "@/types/{domain}";
+    # services/{domain}Service.ts with template
+    sf = root / "src" / "services" / f"{domain}Service.ts"
+    if not sf.exists():
+        content = service.format(Pascal=Pascal, domain=domain)
+        sf.write_text(content, encoding="utf-8")
 
-export const {domain}Keys = {{
-  all: ["{domain}s"] as const,
-  lists: () => [...{domain}Keys.all, "list"] as const,
-  detail: (id: number) => [...{domain}Keys.all, "detail", id] as const,
-}};
+    # store/{domain}Store.ts with template
+    st = root / "src" / "store" / f"{domain}Store.ts"
+    if not st.exists():
+        content = store.format(Pascal=Pascal)
+        st.write_text(content, encoding="utf-8")
 
-export const {domain}Service = {{
-  getAll: async () => {{
-    const res = await api.get<{Pascal}[]>("/{domain}s");
-    return res.data as unknown as {Pascal}[];
-  }},
-  getById: async (id: number) => {{
-    const res = await api.get<{Pascal}>(`/{domain}s/${{id}}`);
-    return res.data as unknown as {Pascal};
-  }},
-}};
-""", encoding="utf-8")
+    if pages:
+        for p in pages:
+            create_page(p)
 
-    store_file = root / "src" / "store" / f"{domain}Store.ts"
-    if not store_file.exists():
-        store_file.write_text(f"""import {{ create }} from "zustand";
+    return json.dumps({"success": True, "feature": domain, "Pascal": Pascal})
 
-interface {Pascal}UIState {{
-  selected{Pascal}Id: number | null;
-  setSelected: (id: number | null) => void;
-}}
+# Utility Writers
 
-export const use{Pascal}Store = create<{Pascal}UIState>()((set) => ({{
-  selected{Pascal}Id: null,
-  setSelected: (id) => set({{ selected{Pascal}Id: id }}),
-}}));
-""", encoding="utf-8")
-
-    res = [log(f"Feature '{domain}' scaffolded (types, service, store).")]
-    for page_name in (pages or []):
-        res.append(create_page(page_name))
-
-    return "\n".join(res)
-
-
-def apply_planner_blueprint(blueprint_path_or_json: str) -> str:
-    """Applies planner blueprint. Returns result."""
-    try:
-        path = Path(blueprint_path_or_json)
-        if path.exists():
-            data = json.loads(path.read_text(encoding="utf-8"))
-        else:
-            data = json.loads(blueprint_path_or_json)
-    except:
-        return warn("Invalid blueprint input")
-        
-    blueprint = data.get("planner_blueprint", data)
-    pages = blueprint.get("product_blueprint", {}).get("pages", [])
-
-    for spec in pages:
-        name = spec.get("name", "").replace(" ", "")
-        if not name:
-            continue
-        copywriting = spec.get("copywriting", {})
-        locale_keys = {lang: copywriting[lang] for lang in LOCALES if lang in copywriting}
-        create_page(name=name, locale_keys_json=json.dumps(locale_keys) if locale_keys else None)
-
-    return log(f"Blueprint applied: {len(pages)} page(s) created.")
+def write_scroll_reveal_hook() -> str:
+    return write_file("src/hooks/useScrollReveal.ts",
+        'import { useEffect, useRef } from "react";\n\n'
+        'export function useScrollReveal(options?: IntersectionObserverInit) {\n'
+        '  const ref = useRef<HTMLElement>(null);\n'
+        '  useEffect(() => {\n'
+        '    const el = ref.current;\n'
+        '    if (!el) return;\n'
+        '    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {\n'
+        '      el.style.opacity = "1";\n'
+        '      el.style.transform = "none";\n'
+        '      return;\n'
+        '    }\n'
+        '    const obs = new IntersectionObserver(([entry]) => {\n'
+        '      if (entry.isIntersecting) {\n'
+        '        el.classList.add("animate-reveal-up");\n'
+        '        obs.disconnect();\n'
+        '      }\n'
+        '    }, { threshold: 0.15, ...options });\n'
+        '    obs.observe(el);\n'
+        '    return () => obs.disconnect();\n'
+        '  }, []);\n'
+        '  return ref;\n'
+        '}\n'
+    )
 
 
-def apply_designer_manifest(manifest_path_or_json: str) -> str:
-    """Applies designer manifest. Returns result."""
-    try:
-        path = Path(manifest_path_or_json)
-        if path.exists():
-            data = json.loads(path.read_text(encoding="utf-8"))
-        else:
-            data = json.loads(manifest_path_or_json)
-    except:
-        return warn("Invalid manifest input")
-        
-    manifest = data.get("designer_manifest", data)
+def write_utils_cn() -> str:
+    dest = project_root() / "src" / "lib" / "utils.ts"
+    if dest.exists() and "cn(" in dest.read_text(encoding="utf-8"):
+        return json.dumps({"success": True, "message": "cn() already present"})
+    return write_file("src/lib/utils.ts",
+        'import { clsx, type ClassValue } from "clsx";\n'
+        'import { twMerge } from "tailwind-merge";\n\n'
+        'export function cn(...inputs: ClassValue[]) {\n'
+        '  return twMerge(clsx(inputs));\n'
+        '}\n'
+    )
 
-    apply_design_tokens(json.dumps(manifest))
-
-    shadcn_set: set[str] = set()
-    for layout in manifest.get("page_layouts", []):
-        for section in layout.get("sections", []):
-            for comp in section.get("shadcn_components", []):
-                shadcn_set.add(re.sub(r"(?<!^)(?=[A-Z])", "-", comp).lower())
-
-    if shadcn_set:
-        install_shadcn_component(sorted(list(shadcn_set)))
-
-    return log("Designer manifest applied.")
-
+# Toolkit Registration
 
 class CodingTools(Toolkit):
     def __init__(self, **kwargs):
         super().__init__(name="coding_tools")
+        # Project
         self.register(clone_project)
+        self.register(run_build)
+        # File ops
+        self.register(read_file)
+        self.register(write_file)
+        self.register(str_replace)
+        # Packages
         self.register(install_packages)
         self.register(install_shadcn_component)
-        self.register(run_dev)
-        self.register(run_build)
-        self.register(create_page)
-        self.register(write_file)
-        self.register(add_locale_keys)
-        self.register(add_motion_variant)
-        self.register(scaffold_feature)
+        self.register(install_commercn_components)
+        # Designer manifest → CSS + component lists
+        self.register(apply_globals_css)
+        self.register(extract_component_manifest)
+        self.register(write_image_map)
+        # Planner blueprint → pages + routes
         self.register(apply_planner_blueprint)
-        self.register(apply_designer_manifest)
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(prog="coding.py")
-    sub = parser.add_subparsers(dest="tool", required=True)
-
-    p = sub.add_parser("clone")
-    p.add_argument("--repo", default=None)
-    p.add_argument("--name", default=None)
-
-    p = sub.add_parser("install")
-    p.add_argument("packages", nargs="*")
-    p.add_argument("--dev", action="store_true")
-
-    p = sub.add_parser("shadcn")
-    p.add_argument("components", nargs="+")
-
-    p = sub.add_parser("dev")
-    p.add_argument("--port", type=int, default=5173)
-
-    sub.add_parser("build")
-
-    p = sub.add_parser("page")
-    p.add_argument("name")
-    p.add_argument("--path", default=None)
-    p.add_argument("--public", action="store_true")
-
-    p = sub.add_parser("locale")
-    p.add_argument("namespace")
-    p.add_argument("--file", required=True)
-
-    p = sub.add_parser("motion")
-    p.add_argument("animation", choices=list(VARIANT_TEMPLATES.keys()) + ["custom"])
-    p.add_argument("--name", default=None)
-    p.add_argument("--code", default=None)
-
-    p = sub.add_parser("scaffold")
-    p.add_argument("domain")
-    p.add_argument("--pages", nargs="*", default=[])
-    p.add_argument("--shadcn", nargs="*", default=[])
-    p.add_argument("--packages", nargs="*", default=[])
-
-    p = sub.add_parser("blueprint")
-    p.add_argument("path")
-
-    p = sub.add_parser("manifest")
-    p.add_argument("path")
-
-    p = sub.add_parser("write")
-    p.add_argument("path")
-    p.add_argument("--content", required=True)
-
-    args = parser.parse_args()
-
-    match args.tool:
-        case "clone":     clone_project(args.repo, args.name)
-        case "install":   install_packages(args.packages or None, dev=args.dev)
-        case "shadcn":    install_shadcn_component(args.components)
-        case "dev":       run_dev(args.port)
-        case "build":     run_build()
-        case "page":      create_page(args.name, path=args.path, protected=not args.public)
-        case "locale":    add_locale_keys(args.namespace, Path(args.file).read_text())
-        case "motion":    add_motion_variant(args.animation, var_name=args.name, custom_code=args.code)
-        case "scaffold":  scaffold_feature(args.domain, args.pages or None, args.shadcn or None, args.packages or None)
-        case "blueprint": apply_planner_blueprint(args.path)
-        case "manifest":  apply_designer_manifest(args.path)
+        self.register(create_page)
+        # Feature scaffolding
+        self.register(scaffold_feature)
+        # Utility writers
+        self.register(write_scroll_reveal_hook)
+        self.register(write_utils_cn)

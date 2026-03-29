@@ -1,188 +1,88 @@
 ---
 name: dark-mode-design
 description: >
-  Apply dark mode design principles to generate correct dark mode color tokens, surface layering,
-  shadow systems, and component adaptations. Use this skill whenever dark mode tokens need to be
-  defined, a design system needs both light and dark variants, or components need dark mode
-  adaptations. Always use alongside color-system — dark mode is not a color inversion, it is a
-  completely different surface layering system. Never skip for luxury or modern vibes.
+  Apply dark mode only if explicitly requested. Light/white mode is the PRIMARY design target.
+  Dark mode is NOT color inversion — it is a separate surface elevation system.
+  Only implement if user requests dark mode or dark-first design explicitly.
 ---
 
-# Dark Mode Design
+# Dark Mode Design (Conditional — Light Mode Primary)
 
-Dark mode is a distinct visual layer — not a color inversion.
-This skill defines the rules for surface hierarchy, shadow behavior,
-color adjustments, and component-specific dark mode overrides.
-
----
+⚠️ **Only build if dark_mode: true in project_spec. Default: light/white mode only.**
 
 ## Core Principle: Elevation Through Lightness
 
-In dark mode, higher surfaces are LIGHTER, not through shadows, but through background color:
-
+Higher surfaces = lighter background (not shadows):
 ```
-Level 0 (page background):  HSL(H S% 6–8%)   ← darkest
-Level 1 (cards, panels):    HSL(H S% 10–12%)  ← +3–4% lighter
-Level 2 (popovers, modals): HSL(H S% 14–16%)  ← +4% lighter
-Level 3 (tooltips, menus):  HSL(H S% 18–20%)  ← +4% lighter
-Level 4 (floating):         HSL(H S% 22–24%)  ← topmost
+Level 0 (page bg):   HSL(H S% 6–8%)   ← darkest
+Level 1 (cards):     HSL(H S% 10–12%) ← +3–4%
+Level 2 (modals):    HSL(H S% 14–16%) ← +4%
+Level 3 (tooltips):  HSL(H S% 18–20%) ← +4%
 ```
-
-**Rule**: Each elevation step = +3–4% lightness. Never jump more than 6% at once.
-**Rule**: Never use pure black (#000000 or hsl(0 0% 0%)) for background.
-**Rule**: Never use pure white for text on dark — use hsl(H S% 94–97%).
-
----
+Rule: each step = +3–4% lightness · never jump >6% · never pure black · never pure white text.
 
 ## Dark Mode Color Rules
 
-### Text colors on dark
-```
-Primary text:    neutral-50  (L% 96–97%) — headings, body
-Secondary text:  neutral-300 (L% 75–80%) — descriptions, meta
-Muted text:      neutral-500 (L% 50–55%) — placeholders, disabled
-Disabled text:   neutral-700 (L% 30–35%) — greyed out content
-```
+Text: primary neutral-50 (L 96%) · secondary neutral-300 (L 78%) · muted neutral-500 (L 52%)
 
-### Brand colors on dark
-**ALWAYS go lighter on dark than on light:**
+Brand colors go LIGHTER on dark:
 ```
-light mode primary: brand-600 (L% 42%)
-dark mode primary:  brand-400 (L% 64%)  ← +22% lighter to maintain contrast
+Formula: dark_primary_L = light_primary_L + 20–25%
+Example: light brand-600 (L 42%) → dark brand-400 (L 64%)
 ```
 
-Apply this formula: `dark_primary_L = light_primary_L + 20–25%`
+Borders: default HSL(H S% 18–20%) · hover HSL(H S% 25%) · emphasis HSL(H S% 30%)
+Never same color as card background — always +6–8% difference.
 
-### Border on dark
+## Shadow System
+
+Light mode: opacity-based shadows (0 4px 12px hsl(0 0% 0% / 0.10))
+Dark mode: glow-based shadows from brand hue
+
 ```
-Default border:   HSL(H S% 18–20%)  — subtle, barely visible
-Interactive border: HSL(H S% 25%)   — on hover/focus
-Emphasis border:  HSL(H S% 30%)    — cards that need definition
-```
-
-Never use the same border color as the card background — always +6–8% difference.
-
----
-
-## Shadow System for Dark Mode
-
-Shadows become almost invisible in dark mode — use glow instead.
-
-### Light mode shadows:
-```
-sm:   0 1px 2px hsl(0 0% 0% / 0.05)
-md:   0 4px 6px hsl(0 0% 0% / 0.07), 0 2px 4px hsl(0 0% 0% / 0.06)
-lg:   0 10px 15px hsl(0 0% 0% / 0.10), 0 4px 6px hsl(0 0% 0% / 0.05)
-xl:   0 20px 25px hsl(0 0% 0% / 0.10), 0 8px 10px hsl(0 0% 0% / 0.04)
-2xl:  0 25px 50px hsl(0 0% 0% / 0.25)
+sm:         0 0 0 1px hsl(H S% 20%)
+md:         0 4px 12px hsl(0 0% 0% / 0.4)
+lg:         0 0 0 1px hsl(H S% 22%), 0 8px 24px hsl(0 0% 0% / 0.5)
+brand-glow: 0 0 32px hsl(brand-H brand-S% 60% / 0.2)  ← primary CTA only, max 1 per page
 ```
 
-### Dark mode shadows (glow-based):
-```
-sm:   0 0 0 1px hsl(H S% 20%)
-md:   0 4px 12px hsl(H S% 0% / 0.4)
-lg:   0 0 0 1px hsl(H S% 22%), 0 8px 24px hsl(H S% 0% / 0.5)
-xl:   0 0 24px hsl(brand-H brand-S% 50% / 0.15)
-brand-glow: 0 0 32px hsl(brand-H brand-S% 60% / 0.2)  ← use on primary CTA
-```
+## Component Adaptations on Dark
 
-**Brand glow rule**: Only use brand glow on the primary CTA button in dark mode.
-Creates the "glowing button" effect. Max 1 element per page.
+| Component | Dark treatment |
+|---|---|
+| Card | bg Level-1 · border +2% lighter than bg · shadow: sm glow |
+| Input | bg Level-1 · border Level-2 · focus ring brand-400 |
+| Button primary | bg brand-400 · text neutral-950 (dark text on light brand) |
+| Button secondary | bg Level-2 · text neutral-200 · border Level-3 |
+| Button ghost | no bg · text neutral-300 · hover bg Level-1 |
+| Navbar | bg Level-1 + backdrop-blur-md · border-b Level-2 |
+| Sheet (cart/nav) | bg Level-1 · border Level-2 |
 
----
+## Vibe-Specific Light Mode (PRIMARY)
 
-## Component Dark Mode Adaptations
+| Vibe | Light default | Background | Text Color |
+|---|---|---|---|
+| luxury | YES (light-first) | near-white HSL(H 5% 98%) with hint of brand | neutral-900 · brand accents |
+| modern | YES (light-first) | clean white HSL(0 0% 100%) or slight tint | neutral-950 |
+| minimal | YES (light-first) | off-white HSL(H 10% 97%) | neutral-900 |
+| playful | YES (light-first) | white with soft accent tint HSL(H S% 98%) | neutral-950 |
+| corporate | YES (light-first) | professional white HSL(220 10% 98%) | neutral-900 |
 
-### Cards
-```
-background:   var(--card)        (Level 1 surface)
-border:       1px solid var(--border)
-shadow:       dark mode sm shadow
-hover state:  background shifts to Level 2, border brightens
-```
+## Vibe-Specific Dark Mode Rules (ONLY if dark_mode: true)
 
-### Input fields
-```
-background:   Level 1 (slightly lighter than page)
-border:       var(--border) default, var(--ring) on focus
-text:         var(--foreground)
-placeholder:  var(--muted-foreground)
-focus ring:   var(--ring) with ring-offset set to background color
-```
-
-### Buttons on dark
-```
-Primary:    background: brand-400 (lighter), text: neutral-950 (dark)
-Secondary:  background: Level 2, text: neutral-200, border: Level 3
-Ghost:      no background, text: neutral-300, hover: Level 1 bg
-Destructive: error-500 bg, white text — slightly less saturated than light
-```
-
-### Navigation bar on dark
-```
-background: Level 1 with backdrop-blur-md
-border-bottom: 1px solid var(--border)
-logo: use light variant of logo asset
-```
-
----
-
-## Dark Mode Image Treatment
-
-### Photos/product images:
-- Wrap in subtle dark overlay: `::after { background: hsl(0 0% 0% / 0.1) }`
-- Reduces harsh brightness contrast
-
-### SVG icons:
-- Switch fill from `currentColor` to ensure they use foreground token
-- Never hardcode `fill="#000"` — will be invisible on dark
-
-### Gradients:
-```
-Light mode: linear-gradient(to bottom, white, transparent)
-Dark mode:  linear-gradient(to bottom, hsl(H S% 6%), transparent)
-```
-Always match gradient start to actual background color.
-
----
-
-## Vibe-Specific Dark Mode Rules
-
-### `luxury`:
-- Dark mode is the DEFAULT mode (dark-first design)
-- Background: HSL(H 15% 5%) — very dark, slightly warm
-- Use brand glow on primary CTA
-- Cards: HSL(H 12% 9%) with gold border: `1px solid hsl(45 60% 40% / 0.3)`
-- Text hierarchy: white → gold → muted
-
-### `modern`:
-- Both modes equal quality
-- Slightly blue-tinted background: HSL(220 15% 7%)
-- Cards have subtle gradient: Level 1 → Level 1 +2%
-
-### `minimal`:
-- Dark mode uses near-neutral background with almost no saturation
-- Background: HSL(H 5% 8%) — desaturated dark
-- Borders extremely subtle: 1px solid hsl(0 0% 16%)
-
-### `playful`:
-- Dark mode background: deep but with a hint of brand color
-- Background: HSL(H 20% 8%)
-- Cards: vivid borders using brand color at 30% opacity
-- More saturated than other vibes in dark mode
-
-### `corporate`:
-- Cool dark background: HSL(220 12% 7%)
-- Strict surface hierarchy, no glow effects
-- High contrast text, minimal decoration
-
----
+| Vibe | Dark available | Background | Special |
+|---|---|---|---|
+| luxury | YES | HSL(H 15% 5%) very dark warm | brand-glow on CTA · gold border on cards |
+| modern | OPTIONAL | HSL(220 15% 7%) blue-tinted | subtle card gradient Level-1→Level-1+2% |
+| minimal | NO | — | Never implement dark for minimal vibe |
+| playful | OPTIONAL | HSL(H 20% 8%) brand hint | vivid borders brand-color 30% opacity on cards |
+| corporate | OPTIONAL | HSL(220 12% 7%) cool | strict hierarchy · no glow effects |
 
 ## Output Format
 
 ```json
 {
-  "dark_mode_defaults": "luxury",
+  "dark_default": false,
   "surface_levels": {
     "level_0": "220 15% 6%",
     "level_1": "220 14% 10%",
@@ -195,9 +95,10 @@ Always match gradient start to actual background color.
     "brand_glow": "0 0 32px hsl(220 65% 60% / 0.2)"
   },
   "adaptations": {
-    "primary_button": "background: brand-400, text: neutral-950",
-    "card": "background: level_1, border: level_3",
-    "input": "background: level_1, border: level_2"
+    "primary_button": "bg brand-400, text neutral-950",
+    "card": "bg level_1, border +8% lighter than bg",
+    "input": "bg level_1, border level_2",
+    "navbar": "bg level_1 + backdrop-blur"
   }
 }
 ```

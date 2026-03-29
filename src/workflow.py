@@ -1,66 +1,85 @@
+from typing import List
+import json
+
 from agno.workflow import Workflow, Step
-from agno.workflow.router import Router
 from agno.workflow.loop import Loop
-from agno.workflow.types import StepInput
-from agents.orchestrator import agent as orchestrator  
+from agno.workflow.router import Router
+from agno.workflow.types import StepInput, StepOutput
+
+from agents.orchestrator import agent as orchestrator
 from agents.planner import agent as planner
 from agents.designer import agent as designer
 from agents.developer import agent as coder
 from agents.qa import agent as qa_agent
-import json
 
 
-def qa_pass_condition(step_input: StepInput) -> bool:
-    content = step_input.get("qa", {}).get("content", "")
-    return "PASS" in content if content else False
+def qa_pass_condition(outputs: List[StepOutput]) -> bool:
+    if not outputs:
+        return False
+    last_output = outputs[-1]
+    content = last_output.content or ""
+    return "PASS" in content
 
 
-coder_step = Step(name="coder", agent=coder, description="Write the code", add_workflow_history=True)
-qa_step = Step(name="qa", agent=qa_agent, description="QA validation", add_workflow_history=True)
+planner_step = Step(
+    name="planner",
+    agent=planner,
+    description="Plan the product",
+)
+
+designer_step = Step(
+    name="designer",
+    agent=designer,
+    description="Design the product",
+)
+
+coder_step = Step(
+    name="coder",
+    agent=coder,
+    description="Write the code",
+)
+
+qa_step = Step(
+    name="qa",
+    agent=qa_agent,
+    description="QA validation",
+)
 
 code_qa_loop = Loop(
     name="code_qa_loop",
     steps=[coder_step, qa_step],
     end_condition=qa_pass_condition,
-    max_iterations=5,
+    max_iterations=3,
 )
 
 
-def route_pipeline(step_input: StepInput) -> list[str]:
-    orchestrator_output = step_input.get("orchestrator", {})
-    if isinstance(orchestrator_output, str):
-        try:
-            data = json.loads(orchestrator_output)
-        except json.JSONDecodeError:
-            return []
-    else:
-        data = orchestrator_output
+def route_pipeline(step_input: StepInput) -> List[Step]:
+    content = step_input.previous_step_content or ""
+
+    try:
+        content = content.replace("```json\n", "").replace("\n```", "").strip()
+        data = json.loads(content)
+    except (json.JSONDecodeError, AttributeError):
+        return []
 
     mode = data.get("mode")
 
     if mode == "create_project":
-        return ["planner", "designer", "code_qa_loop"]
+        return [planner_step, designer_step, code_qa_loop]
 
     if mode == "modify_project":
         pipeline = data.get("agents_pipeline", [])
-        steps_to_run = []
-
+        steps = []
         if "planner" in pipeline:
-            steps_to_run.append("planner")
-
+            steps.append(planner_step)
         if "designer" in pipeline:
-            steps_to_run.append("designer")
-
+            steps.append(designer_step)
         if "coder" in pipeline or "qa" in pipeline:
-            steps_to_run.append("code_qa_loop")
-
-        return steps_to_run
+            steps.append(code_qa_loop)
+        return steps
 
     return []
 
-
-planner_step = Step(name="planner", agent=planner, description="Plan the product", add_workflow_history=True)
-designer_step = Step(name="designer", agent=designer, description="Design the product", add_workflow_history=True)
 
 product_workflow = Workflow(
     name="Product Creation Pipeline",

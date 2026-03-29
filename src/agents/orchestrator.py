@@ -5,9 +5,9 @@ from utils.settings import config
 from config.prompts.orchestrator import system
 from tools.tests import Tests as TestTool
 from tools.coding import CodingTools
+from agno.models.anthropic import Claude
 
 agent = Agent(
-    tools=[CodingTools(), TestTool(project_dir="/home/soyed/Documents/workspaces/app")],
     name="Orchestrator Agent",
     model=Gemini(
         id="gemini-2.5-flash",
@@ -16,7 +16,6 @@ agent = Agent(
         top_p=0.95,
         top_k=40,
     ),
-    skills=Skills(loaders=[LocalSkills("./src/config/prompts/orchestrator")]),
     instructions=system,
     markdown=False,
     debug_mode=True,

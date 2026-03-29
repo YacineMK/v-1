@@ -3,8 +3,10 @@ from sqlalchemy.orm import Session
 from infra.db.postgres import get_db
 from infra.db.models.models import Chat, Message, ChatCreate, ChatResponse, MessageCreate, MessageResponse
 from infra.cache.redis import redis_bus
+from agents.orchestrator import agent as orchestrator_agent
 import logging
 from datetime import datetime
+import json
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -50,6 +52,25 @@ async def send_message(request: MessageCreate, db: Session = Depends(get_db)):
     db.add(msg)
     db.commit()
     db.refresh(msg)
+
+    try:
+        logger.info(f"[ORCHESTRATOR] Processing: {request.message[:50]}...")
+        response = orchestrator_agent.run(request.message)
+        
+        orchestrator_content = response.content
+        try:
+            orchestrator_json = json.loads(orchestrator_content.replace('```json\n', '').replace('\n```', '').strip())
+        except (json.JSONDecodeError, AttributeError):
+            orchestrator_json = orchestrator_content
+        
+        task_data = {
+            "channel_id": request.channel_id,
+            "data": orchestrator_json
+        }
+        redis_bus.publish("task_channel", task_data)
+        logger.info(f"[QUEUE] Task queued for channel {request.channel_id}")
+    except Exception as e:
+        logger.error(f"[ERROR] Orchestrator failed: {e}")
 
     return MessageResponse(
         id=msg.id,
