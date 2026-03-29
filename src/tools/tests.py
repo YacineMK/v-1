@@ -1,65 +1,72 @@
-import subprocess
-import os
-import json
-from pathlib import Path
-from agno.tools import Toolkit
-from dotenv import load_dotenv
-from utils.settings import config
+"""
+tests.py  –  Test / QA toolkit running inside the shared E2B sandbox.
 
-load_dotenv()
+Reuses the same _SandboxManager and WORK_DIR as coding_tools.py so
+both toolkits always operate on the same project folder.
+"""
+
+from __future__ import annotations
+
+import json
+
+from agno.tools import Toolkit
+from .coding_tools import _SandboxManager, _run, WORK_DIR   # shared sandbox
+
+
+# ── Toolkit ────────────────────────────────────────────────────────────────────
 
 class Tests(Toolkit):
-    def __init__(self, project_dir: str = None, **kwargs):
+    def __init__(self, **kwargs):
         super().__init__(name="tests_manager")
-        # Use provided project_dir, fallback to config.PROJECT_DIR
-        if project_dir is None:
-            project_dir = str(config.PROJECT_DIR)
-        self.project_dir = os.path.expanduser(project_dir)
-        
+
         self.register(self.run_build_test)
         self.register(self.run_lint_test)
         self.register(self.run_type_check)
         self.register(self.run_all)
 
-    def _run_local_command(self, command: str) -> str:
-        process = subprocess.Popen(
-            command,
-            shell=True,
-            cwd=self.project_dir,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True
-        )
-        stdout, stderr = process.communicate()
-        logs = stdout + "\\n" + stderr
-        has_error = "error" in logs.lower() or process.returncode != 0
-        return json.dumps({
-            "success": not has_error,
-            "logs": logs
-        })
+    # ── Helpers ────────────────────────────────────────────────────────────────
+
+    @staticmethod
+    def _has_error(output: str, exit_ok: bool) -> bool:
+        return not exit_ok or "error" in output.lower()
+
+    # ── Individual tests ───────────────────────────────────────────────────────
 
     def run_build_test(self) -> str:
-        """Run build test locally."""
-        return self._run_local_command("pnpm build")
+        """Build the project with pnpm and return success + logs."""
+        r = _run("npx pnpm run build", timeout=180)
+        return json.dumps({
+            "success": r["success"] and "error" not in r["output"].lower(),
+            "logs":    r["output"],
+        })
 
-    
     def run_lint_test(self) -> str:
-        """Run lint test locally."""
-        return self._run_local_command("pnpm lint")
-    
+        """Run ESLint via pnpm lint and return success + logs."""
+        r = _run("npx pnpm run lint", timeout=60)
+        return json.dumps({
+            "success": r["success"] and "error" not in r["output"].lower(),
+            "logs":    r["output"],
+        })
+
     def run_type_check(self) -> str:
-        """Run TypeScript check locally."""
-        return self._run_local_command("npx tsc --noEmit")
+        """Run TypeScript compiler check (no emit) and return success + logs."""
+        r = _run("npx tsc --noEmit", timeout=60)
+        return json.dumps({
+            "success": r["success"] and "error" not in r["output"].lower(),
+            "logs":    r["output"],
+        })
 
     def run_all(self) -> str:
-        """Run all test suite steps (build and dev) in docker and return logs."""
-        build_result = json.loads(self.run_build_test())
-        type_check_result = json.loads(self.run_type_check())
-        lint_result = json.loads(self.run_lint_test())
-        
+        """Run build, type-check, and lint in sequence; return combined report."""
+        build      = json.loads(self.run_build_test())
+        type_check = json.loads(self.run_type_check())
+        lint       = json.loads(self.run_lint_test())
+
+        overall = build["success"] and type_check["success"] and lint["success"]
 
         return json.dumps({
-            "build": build_result,
-            "type_check": type_check_result,
-            "lint": lint_result
+            "success":    overall,
+            "build":      build,
+            "type_check": type_check,
+            "lint":       lint,
         })

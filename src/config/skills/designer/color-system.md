@@ -1,13 +1,14 @@
 ---
 name: color-system
 description: >
-  Generate complete OKLCH color tokens for LIGHT MODE (primary) and optional dark mode.
+  Generate distinctive OKLCH color palettes that match the website's vibe and personality.
+  Be creative: choose unexpected color combinations, bold primary colors, or subtle earth tones based on brand intent.
   OKLCH format ONLY: oklch(L C H) where L=lightness, C=chroma, H=hue.
-  Light/white mode is the default design target. Dark mode only if project_spec.dark_mode: true.
-  Never use HSL, hex, or rgb — OKLCH only.
+  Light mode is primary. Dark mode only if project_spec.dark_mode: true.
+  Your palette should make the website memorable.
 ---
 
-# Color System — OKLCH Format
+# Color System — Creative OKLCH Palettes
 
 ## Reference: OKLCH Color Space
 

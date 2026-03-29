@@ -8,6 +8,7 @@ dependencies = [
     "agno>=2.5.10",
     "anthropic>=0.86.0",
     "ddgs>=9.11.4",
+    "e2b-code-interpreter>=2.6.0",
     "google-genai>=1.68.0",
     "psycopg-binary>=3.3.3",
     "psycopg2-binary>=2.9.11",

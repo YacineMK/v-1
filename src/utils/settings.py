@@ -6,7 +6,7 @@ load_dotenv()
 
 class Config:
     # API Keys
-    CLAUDE_API_KEY = os.getenv("CLAUDE_API_KEY")
+    ANTHROPIC_API_KEY = os.getenv("CLAUDE_API_KEY")
     GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
     SGAI_API_KEY = os.getenv("SGAI_API_KEY")
     

@@ -11,7 +11,7 @@ agent = Agent(
     model=Gemini(
         id="gemini-2.5-flash",
         api_key=config.GOOGLE_API_KEY,
-        temperature=0.2,
+        temperature=0.3,
         top_p=0.85,
         top_k=40,
     ),
@@ -19,6 +19,7 @@ agent = Agent(
     instructions=system,
     markdown=False,
     debug_mode=True,
+    debug_level=2,
     add_history_to_context=True
 )
 
