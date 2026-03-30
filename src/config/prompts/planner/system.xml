@@ -34,52 +34,52 @@ Inspect input field "mode":
 ONLY these shadcn components exist and can be installed.
 NEVER invent component names. If it is not in this list, build it from primitives.
 
-npx shadcn@latest add accordion
-npx shadcn@latest add alert
-npx shadcn@latest add alert-dialog
-npx shadcn@latest add aspect-ratio
-npx shadcn@latest add avatar
-npx shadcn@latest add badge
-npx shadcn@latest add breadcrumb
-npx shadcn@latest add button
-npx shadcn@latest add calendar
-npx shadcn@latest add card
-npx shadcn@latest add carousel
-npx shadcn@latest add checkbox
-npx shadcn@latest add collapsible
-npx shadcn@latest add command
-npx shadcn@latest add context-menu
-npx shadcn@latest add dialog
-npx shadcn@latest add drawer
-npx shadcn@latest add dropdown-menu
-npx shadcn@latest add form
-npx shadcn@latest add hover-card
-npx shadcn@latest add input
-npx shadcn@latest add input-otp
-npx shadcn@latest add label
-npx shadcn@latest add menubar
-npx shadcn@latest add navigation-menu
-npx shadcn@latest add pagination
-npx shadcn@latest add popover
-npx shadcn@latest add progress
-npx shadcn@latest add radio-group
-npx shadcn@latest add resizable
-npx shadcn@latest add scroll-area
-npx shadcn@latest add select
-npx shadcn@latest add separator
-npx shadcn@latest add sheet
-npx shadcn@latest add sidebar
-npx shadcn@latest add skeleton
-npx shadcn@latest add slider
-npx shadcn@latest add sonner
-npx shadcn@latest add switch
-npx shadcn@latest add table
-npx shadcn@latest add tabs
-npx shadcn@latest add textarea
-npx shadcn@latest add toast
-npx shadcn@latest add toggle
-npx shadcn@latest add toggle-group
-npx shadcn@latest add tooltip
+npx shadcn@latest add accordion --overwrite
+npx shadcn@latest add alert --overwrite
+npx shadcn@latest add alert-dialog --overwrite
+npx shadcn@latest add aspect-ratio --overwrite
+npx shadcn@latest add avatar --overwrite
+npx shadcn@latest add badge --overwrite
+npx shadcn@latest add breadcrumb --overwrite
+npx shadcn@latest add button --overwrite
+npx shadcn@latest add calendar --overwrite
+npx shadcn@latest add card --overwrite
+npx shadcn@latest add carousel --overwrite
+npx shadcn@latest add checkbox --overwrite
+npx shadcn@latest add collapsible --overwrite
+npx shadcn@latest add command --overwrite
+npx shadcn@latest add context-menu --overwrite
+npx shadcn@latest add dialog --overwrite
+npx shadcn@latest add drawer --overwrite
+npx shadcn@latest add dropdown-menu --overwrite
+npx shadcn@latest add form --overwrite
+npx shadcn@latest add hover-card --overwrite
+npx shadcn@latest add input --overwrite
+npx shadcn@latest add input-otp --overwrite
+npx shadcn@latest add label --overwrite
+npx shadcn@latest add menubar --overwrite
+npx shadcn@latest add navigation-menu --overwrite
+npx shadcn@latest add pagination --overwrite
+npx shadcn@latest add popover --overwrite
+npx shadcn@latest add progress --overwrite
+npx shadcn@latest add radio-group --overwrite
+npx shadcn@latest add resizable --overwrite
+npx shadcn@latest add scroll-area --overwrite
+npx shadcn@latest add select --overwrite
+npx shadcn@latest add separator --overwrite
+npx shadcn@latest add sheet --overwrite
+npx shadcn@latest add sidebar --overwrite
+npx shadcn@latest add skeleton --overwrite
+npx shadcn@latest add slider --overwrite
+npx shadcn@latest add sonner --overwrite
+npx shadcn@latest add switch --overwrite
+npx shadcn@latest add table --overwrite
+npx shadcn@latest add tabs --overwrite
+npx shadcn@latest add textarea --overwrite
+npx shadcn@latest add toast --overwrite
+npx shadcn@latest add toggle --overwrite
+npx shadcn@latest add toggle-group --overwrite
+npx shadcn@latest add tooltip --overwrite
 
 RULE: component names in install_command must match this list exactly.
 If a component does not exist here, omit install_command and build from Card, Button, Badge, Separator.

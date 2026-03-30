@@ -2,7 +2,6 @@ from typing import List
 import json
 
 from agno.workflow import Workflow, Step
-from agno.workflow.loop import Loop
 from agno.workflow.router import Router
 from agno.workflow.types import StepInput, StepOutput
 
@@ -11,14 +10,6 @@ from agents.planner import agent as planner
 from agents.designer import agent as designer
 from agents.developer import agent as coder
 from agents.qa import agent as qa_agent
-
-
-def qa_pass_condition(outputs: List[StepOutput]) -> bool:
-    if not outputs:
-        return False
-    last_output = outputs[-1]
-    content = last_output.content or ""
-    return "PASS" in content
 
 
 planner_step = Step(
@@ -45,13 +36,6 @@ qa_step = Step(
     description="QA validation",
 )
 
-code_qa_loop = Loop(
-    name="code_qa_loop",
-    steps=[coder_step, qa_step],
-    end_condition=qa_pass_condition,
-    max_iterations=3,
-)
-
 
 def route_pipeline(step_input: StepInput) -> List[Step]:
     content = step_input.previous_step_content or ""
@@ -65,7 +49,7 @@ def route_pipeline(step_input: StepInput) -> List[Step]:
     mode = data.get("mode")
 
     if mode == "create_project":
-        return [planner_step, designer_step, code_qa_loop]
+        return [planner_step, designer_step, coder_step, qa_step]
 
     if mode == "modify_project":
         pipeline = data.get("agents_pipeline", [])
@@ -75,7 +59,9 @@ def route_pipeline(step_input: StepInput) -> List[Step]:
         if "designer" in pipeline:
             steps.append(designer_step)
         if "coder" in pipeline or "qa" in pipeline:
-            steps.append(code_qa_loop)
+            # Always run QA after coder — no loop, just sequential
+            steps.append(coder_step)
+            steps.append(qa_step)
         return steps
 
     return []
@@ -93,7 +79,7 @@ product_workflow = Workflow(
         Router(
             name="pipeline_router",
             selector=route_pipeline,
-            choices=[planner_step, designer_step, code_qa_loop],
+            choices=[planner_step, designer_step, coder_step, qa_step],
         ),
     ],
 )

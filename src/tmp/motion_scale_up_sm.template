@@ -1,6 +1,0 @@
-import type { Variants } from "framer-motion";
-
-export const {var_name}: Variants = {
-  rest: { scale: 1 },
-  hover: { scale: 1.03, transition: { duration: 0.2, ease: "easeOut" } },
-};

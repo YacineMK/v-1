@@ -5,6 +5,19 @@
 
 ---
 
+## ⚠️ CRITICAL RULE: Project Cloning & Setup
+
+**ONLY clone and setup this project:**
+```
+https://github.com/YacineMK/template-test.git
+```
+
+**DO NOT clone, setup, or work with any other project repository.**
+
+**This is the ONLY approved project repository for this development workflow.**
+
+---
+
 ## Table of Contents
 
 1. [React Best Practices & Patterns](#react-best-practices--patterns)

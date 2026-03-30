@@ -13,7 +13,7 @@ from typing import Optional, List
 
 from agno.tools import Toolkit
 from e2b_code_interpreter import Sandbox
-from tmp import page, service, store, lorem_flickr
+from tmp import page
 
 
 # ── Constants ────────────────────────────────────────────────────────────────
@@ -52,6 +52,44 @@ def _pascal_to_kebab(name: str) -> str:
     return re.sub(r"([a-z0-9])([A-Z])", r"\1-\2", s1).lower()
 
 
+def _fix_tailwind_v4_apply(css: str) -> str:
+    """
+    Fix Tailwind v4 @apply issues in @layer base.
+    
+    In Tailwind v4, @apply inside @layer base cannot reference CSS-variable-based utilities.
+    Convert @apply border-border → border-color: var(--border);
+    Convert @apply text-foreground → color: var(--foreground);
+    etc.
+    """
+    # Map of common @apply utilities to raw CSS variable equivalents
+    apply_map = {
+        r"@apply\s+border-border\b": "border-color: var(--border);",
+        r"@apply\s+text-foreground\b": "color: var(--foreground);",
+        r"@apply\s+bg-background\b": "background-color: var(--background);",
+        r"@apply\s+outline-ring/50\b": "outline-color: color-mix(in oklch, var(--ring) 50%, transparent);",
+    }
+    
+    # Replace @apply patterns with raw CSS
+    result = css
+    for pattern, replacement in apply_map.items():
+        result = re.sub(pattern, replacement, result)
+    
+    # Fix @theme prefix: --color-* instead of --*
+    # Only in @theme inline { ... } blocks
+    theme_pattern = r"@theme\s+inline\s*\{([^}]+)\}"
+    
+    def fix_theme_block(match):
+        theme_block = match.group(1)
+        # Replace --border: with --color-border:, --ring: with --color-ring:, etc.
+        fixed = re.sub(r"--(?!color-)(border|ring|background|foreground|primary|secondary):", 
+                       lambda m: f"--color-{m.group(1)}:", theme_block)
+        return f"@theme inline {{{fixed}}}"
+    
+    result = re.sub(theme_pattern, fix_theme_block, result, flags=re.DOTALL)
+    
+    return result
+
+
 # ── Sandbox singleton ─────────────────────────────────────────────────────────
 
 class _SandboxManager:
@@ -63,7 +101,7 @@ class _SandboxManager:
     def get(cls) -> Sandbox:
         if cls._sandbox is not None:
             try:
-                cls._sandbox.commands.run("echo ok", timeout=5)
+                cls._sandbox.commands.run("echo ok", timeout=100)
                 cls._sandbox.set_timeout(timeout=3600)
                 return cls._sandbox
             except Exception:
@@ -130,12 +168,12 @@ def _write(path: str, content: str) -> None:
 
 # Project Setup
 
-def setup_project(repo_url: Optional[str] = None) -> str:
+def setup_project() -> str:
     """
     Clone the template repo into WORK_DIR and install dependencies.
     Always starts from a clean slate.
     """
-    url = repo_url or REPO_URL
+    url = REPO_URL
 
     # Wipe existing content, re-clone into WORK_DIR
     r = _run(
@@ -159,9 +197,14 @@ def setup_project(repo_url: Optional[str] = None) -> str:
 
 
 def run_build() -> str:
-    """Build the project with pnpm."""
-    r = _run("npx pnpm run build", timeout=180)
-    return json.dumps({"success": r["success"], "output": r["output"]})
+    """Build the project with pnpm. Returns full output including errors."""
+    r = _run("npx pnpm run build", timeout=400)
+    # Always return the full output to surface any TypeScript/Vite errors
+    return json.dumps({
+        "success": r["success"],
+        "output": r["output"],
+        "error_message": "" if r["success"] else "Build failed. Check output for details."
+    })
 
 
 # File Operations
@@ -217,44 +260,57 @@ def install_packages(packages: Optional[List[str]] = None, dev: bool = False) ->
 
 
 def install_shadcn_component(components: List[str]) -> str:
-    """Install shadcn/ui components."""
+    """Install shadcn/ui components and verify files exist on disk."""
     if not components:
         return _err("No components provided")
+    
     results = []
     for c in components:
-        r = _run(f"npx pnpm dlx shadcn-ui@latest add {c} --yes", timeout=120)
-        results.append({"component": c, "success": r["success"], "snippet": r["output"][:150]})
+        # Use npx shadcn@latest (not shadcn-ui)
+        r = _run(f"npx shadcn@latest add {c} --yes --overwrite", timeout=120)
+        
+        # Check if the component file actually exists
+        kebab_name = _pascal_to_kebab(c)
+        component_file = f"{WORK_DIR}/src/components/ui/{kebab_name}.tsx"
+        
+        sbx = _SandboxManager.get()
+        file_exists = False
+        try:
+            sbx.files.read(component_file)
+            file_exists = True
+        except Exception:
+            pass
+        
+        results.append({
+            "component": c,
+            "kebab_name": kebab_name,
+            "success": r["success"] and file_exists,
+            "file_exists": file_exists,
+            "snippet": r["output"][:200]
+        })
 
-    # Check which components are present
+    # Check which components are actually present in the filesystem
     ls = _SandboxManager.get().commands.run(
-        f"ls {WORK_DIR}/src/components/ui 2>/dev/null || echo ''", timeout=10
+        f"ls -1 {WORK_DIR}/src/components/ui 2>/dev/null || echo ''", timeout=10
     )
-    present = [f.replace(".tsx", "").replace(".ts", "") for f in (ls.stdout or "").split()]
-    missing  = [c for c in components if c not in present]
-    return json.dumps({"success": len(missing) == 0, "results": results,
-                       "present": present, "missing": missing})
-
-
-def install_commercn_components(install_commands: List[str]) -> str:
-    """Install commercn registry components."""
-    if not install_commands:
-        return _err("No install commands provided")
-    results = []
-    for cmd in install_commands:
-        clean = cmd.replace("npx shadcn@latest", "npx pnpm dlx shadcn-ui@latest")
-        if "--yes" not in clean:
-            clean += " --yes --overwrite"
-        r = _run(clean, timeout=120)
-        block = re.search(r"/r/([^.\"]+)\.json", cmd) or re.search(r"@commercn/([^\s\"]+)", cmd)
-        block_name = block.group(1) if block else cmd[:40]
-        results.append({"block": block_name, "success": r["success"], "snippet": r["output"][:150]})
-
-    ls = _SandboxManager.get().commands.run(
-        f"ls {WORK_DIR}/src/components/commercn 2>/dev/null || echo ''", timeout=10
-    )
-    present = (ls.stdout or "").split()
-    return json.dumps({"success": all(r["success"] for r in results),
-                       "results": results, "commercn_dir": present})
+    present_files = (ls.stdout or "").strip().splitlines()
+    # Convert filenames back to component names (remove .tsx/.ts)
+    present = sorted([
+        f.replace(".tsx", "").replace(".ts", "") 
+        for f in present_files if f
+    ])
+    missing = [_pascal_to_kebab(c) for c in components if _pascal_to_kebab(c) not in present]
+    
+    all_success = len(missing) == 0 and all(r["success"] for r in results)
+    
+    return json.dumps({
+        "success": all_success,
+        "results": results,
+        "present": present,
+        "missing": missing,
+        "total_components": len(components),
+        "installed_count": len(present)
+    })
 
 
 # ── Page & Component Creation ──────────────────────────────────────────────────
@@ -295,55 +351,8 @@ def create_page(name: str, path: Optional[str] = None) -> str:
     return _ok({"page": name, "file": f"src/pages/{name}.tsx", "route": url_path})
 
 
-def create_service(name: str, domain: Optional[str] = None) -> str:
-    """
-    Create a new service file using the service template.
-    
-    Args:
-        name: Service name (e.g., "UserService")
-        domain: Domain/feature (e.g., "user"). Defaults to lowercase of name.
-    """
-    domain = domain or name.lower().replace("service", "")
-    pascal = name[0].upper() + name[1:] if name else "Service"
-    
-    content = service.format(Pascal=pascal, domain=domain)
-    _write(f"src/services/{name}.ts", content)
-    
-    return _ok({"service": name, "file": f"src/services/{name}.ts", "domain": domain})
-
-
-def create_store(name: str, domain: Optional[str] = None) -> str:
-    """
-    Create a new store file using the store template.
-    
-    Args:
-        name: Store name (e.g., "UserStore")
-        domain: Domain/feature (e.g., "user"). Defaults to lowercase of name.
-    """
-    domain = domain or name.lower().replace("store", "")
-    pascal = name[0].upper() + name[1:] if name else "Store"
-    
-    content = store.format(Pascal=pascal, domain=domain)
-    _write(f"src/store/{name}.ts", content)
-    
-    return _ok({"store": name, "file": f"src/store/{name}.ts", "domain": domain})
-
-
-def create_lorem_flickr_util(destination: str = "src/utils/loremFlickr.ts") -> str:
-    """
-    Create a LoremFlickr utility for generating dynamic image URLs.
-    
-    Args:
-        destination: Where to save the utility (default: src/utils/loremFlickr.ts)
-    """
-    _write(destination, lorem_flickr)
-    return _ok({"utility": "loremFlickr", "file": destination})
-
-
-# Designer Manifest Processing
-
 def apply_globals_css(manifest_json_str: str) -> str:
-    """Apply globals CSS from a designer manifest."""
+    """Apply globals CSS from a designer manifest, preserving @theme inline syntax and fixing @apply issues."""
     try:
         manifest = json.loads(manifest_json_str)
     except Exception as e:
@@ -360,6 +369,19 @@ def apply_globals_css(manifest_json_str: str) -> str:
 
     overrides = cfg.get("component_overrides_css", "")
     full_css = globals_css.rstrip()
+    
+    # Fix Tailwind v4 @apply issues BEFORE writing
+    full_css = _fix_tailwind_v4_apply(full_css)
+    
+    # Preserve @theme inline { ... } syntax for Tailwind v4
+    # DO NOT convert @theme inline { to @theme {
+    if "@theme inline" in full_css:
+        # Good - @theme inline syntax is already present
+        pass
+    elif "@theme {" in full_css and "@theme inline" not in full_css:
+        # If someone incorrectly removed "inline", add it back
+        full_css = full_css.replace("@theme {", "@theme inline {")
+    
     if overrides and "@layer components" not in full_css:
         full_css += "\n\n" + overrides
 
@@ -382,73 +404,30 @@ def apply_globals_css(manifest_json_str: str) -> str:
 
 
 def extract_component_manifest(manifest_json_str: str) -> str:
-    """Extract shadcn + commercn component lists from a designer manifest."""
+    """Extract shadcn component lists from a designer manifest."""
     try:
         manifest = json.loads(manifest_json_str)
     except Exception as e:
         return _err(f"Invalid JSON: {e}")
 
-    shadcn_set:     set  = set()
-    commercn_cmds:  list = []
-    commercn_seen:  set  = set()
+    shadcn_set: set = set()
 
     for entry in manifest.get("component_manifest", []):
         src = entry.get("source", "")
         if src == "shadcn":
             for p in entry.get("primitives", []):
                 shadcn_set.add(_pascal_to_kebab(p))
-        elif src == "commercn":
-            cmd = entry.get("install_command", "")
-            if cmd and cmd not in commercn_seen:
-                commercn_cmds.append(cmd)
-                commercn_seen.add(cmd)
 
     for layout in manifest.get("page_layouts", []):
         for sec in layout.get("sections", []):
             if sec.get("source") == "shadcn":
                 for comp in sec.get("shadcn_components", []):
                     shadcn_set.add(_pascal_to_kebab(comp))
-            elif sec.get("source") == "commercn":
-                cmd = sec.get("install_command", "")
-                if cmd and cmd not in commercn_seen:
-                    commercn_cmds.append(cmd)
-                    commercn_seen.add(cmd)
 
     return _ok({
-        "shadcn_primitives":  sorted(shadcn_set),
-        "commercn_commands":  commercn_cmds,
-        "shadcn_count":       len(shadcn_set),
-        "commercn_count":     len(commercn_cmds),
+        "shadcn_primitives": sorted(shadcn_set),
+        "shadcn_count": len(shadcn_set),
     })
-
-
-def write_image_map(image_manifest_json_str: str) -> str:
-    """Generate src/assets/images.ts from an image manifest."""
-    try:
-        data = json.loads(image_manifest_json_str)
-    except Exception as e:
-        return _err(f"Invalid JSON: {e}")
-
-    entries = data.get("image_manifest", [])
-    if not entries:
-        return _err("image_manifest array is empty or missing")
-
-    lines = [
-        "// Auto-generated from ImageManifest — do not edit manually",
-        "// Import { IMAGES } from '@/assets/images' in every component that renders images",
-        "export const IMAGES = {",
-    ]
-    slots = []
-    for e in entries:
-        slot = e.get("slot", "")
-        path = e.get("path") or f"/images/{e.get('filename', '')}"
-        if slot:
-            lines.append(f'  {slot}: "{path}",')
-            slots.append(slot)
-    lines += ["} as const;", "", "export type ImageSlot = keyof typeof IMAGES;"]
-
-    _write("src/assets/images.ts", "\n".join(lines))
-    return _ok({"file": "src/assets/images.ts", "slots": slots, "count": len(slots)})
 
 
 # Planner Blueprint Processing
@@ -479,55 +458,7 @@ def apply_planner_blueprint(blueprint_json_str: str) -> str:
     return _ok({"pages_created": created})
 
 
-def create_page(name: str, path: Optional[str] = None) -> str:
-    """Scaffold a new page component and register it in routes.tsx."""
-    url_path  = (path or f"/{name.lower()}").strip()
-    page_path = f"src/pages/{name}.tsx"
-
-    if _read(page_path):
-        return _err(f"Page {name} already exists")
-
-    page_content = (
-        f'import {{ FC }} from "react";\n\n'
-        f'const {name}Page: FC = () => {{\n'
-        f'  return (\n'
-        f'    <div>\n'
-        f'      <h1>{name}</h1>\n'
-        f'    </div>\n'
-        f'  );\n'
-        f'}};\n\n'
-        f'export default {name}Page;\n'
-    )
-    _write(page_path, page_content)
-
-    # Register in routes.tsx
-    routes = _read("src/routes.tsx")
-    if routes:
-        import_line = f'const {name}Page = lazy(() => import("@/pages/{name}"));'
-        route_line  = f'      {{ path: "{url_path}", element: <{name}Page /> }},'
-
-        if import_line not in routes:
-            lines = routes.splitlines()
-            insert_at = next(
-                (i for i in reversed(range(len(lines))) if 'lazy(() => import(' in lines[i]), 0
-            )
-            lines.insert(insert_at + 1, import_line)
-            routes = "\n".join(lines)
-
-        if route_line not in routes:
-            catch_all = '{ path: "*",'
-            routes = (
-                routes.replace(catch_all, f"{route_line}\n      {catch_all}")
-                if catch_all in routes
-                else routes + f"\n// route: {route_line}"
-            )
-
-        _write("src/routes.tsx", routes)
-
-    return _ok({"page": name, "file": page_path, "route": url_path})
-
-
-# Feature Scaffolding
+# ── Feature Scaffolding ────────────────────────────────────────────────────────
 
 def scaffold_feature(
     domain: str,
@@ -581,50 +512,6 @@ def scaffold_feature(
     return _ok({"feature": domain, "Pascal": Pascal})
 
 
-# Utility Writers
-
-def write_scroll_reveal_hook() -> str:
-    """Write useScrollReveal hook to src/hooks/."""
-    content = (
-        'import { useEffect, useRef } from "react";\n\n'
-        'export function useScrollReveal(options?: IntersectionObserverInit) {\n'
-        '  const ref = useRef<HTMLElement>(null);\n'
-        '  useEffect(() => {\n'
-        '    const el = ref.current;\n'
-        '    if (!el) return;\n'
-        '    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {\n'
-        '      el.style.opacity = "1";\n'
-        '      el.style.transform = "none";\n'
-        '      return;\n'
-        '    }\n'
-        '    const obs = new IntersectionObserver(([entry]) => {\n'
-        '      if (entry.isIntersecting) {\n'
-        '        el.classList.add("animate-reveal-up");\n'
-        '        obs.disconnect();\n'
-        '      }\n'
-        '    }, { threshold: 0.15, ...options });\n'
-        '    obs.observe(el);\n'
-        '    return () => obs.disconnect();\n'
-        '  }, []);\n'
-        '  return ref;\n'
-        '}\n'
-    )
-    return write_file("src/hooks/useScrollReveal.ts", content)
-
-
-def write_utils_cn() -> str:
-    """Write the cn() utility to src/lib/utils.ts if not already present."""
-    existing = _read("src/lib/utils.ts")
-    if existing and "cn(" in existing:
-        return _ok({"message": "cn() already present"})
-    return write_file(
-        "src/lib/utils.ts",
-        'import { clsx, type ClassValue } from "clsx";\n'
-        'import { twMerge } from "tailwind-merge";\n\n'
-        'export function cn(...inputs: ClassValue[]) {\n'
-        '  return twMerge(clsx(inputs));\n'
-        '}\n',
-    )
 
 
 # ── Toolkit Registration ───────────────────────────────────────────────────────
@@ -643,20 +530,12 @@ class CodingTools(Toolkit):
         # Packages
         self.register(install_packages)
         self.register(install_shadcn_component)
-        self.register(install_commercn_components)
         # Page & Component Creation
         self.register(create_page)
-        self.register(create_service)
-        self.register(create_store)
-        self.register(create_lorem_flickr_util)
         # Designer manifest
         self.register(apply_globals_css)
         self.register(extract_component_manifest)
-        self.register(write_image_map)
         # Planner blueprint
         self.register(apply_planner_blueprint)
         # Feature scaffolding
         self.register(scaffold_feature)
-        # Utilities
-        self.register(write_scroll_reveal_hook)
-        self.register(write_utils_cn)

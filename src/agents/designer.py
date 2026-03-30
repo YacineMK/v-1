@@ -28,6 +28,5 @@ agent = Agent(
     instructions=system,
     markdown=False,
     debug_mode=True,
-    debug_level=2,
     add_history_to_context=True
 )

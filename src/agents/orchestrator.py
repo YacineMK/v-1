@@ -19,5 +19,4 @@ agent = Agent(
     instructions=system,
     markdown=False,
     debug_mode=True,
-    debug_level=2,
 )
