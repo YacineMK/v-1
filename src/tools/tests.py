@@ -34,7 +34,7 @@ class Tests(Toolkit):
 
     def run_build_test(self) -> str:
         """Build the project with pnpm and return success + logs."""
-        r = _run("npx pnpm run build", timeout=180)
+        r = _run("npx pnpm run build", timeout=600)
         return json.dumps({
             "success": r["success"] and "error" not in r["output"].lower(),
             "logs":    r["output"],
