@@ -1,35 +1,42 @@
-from sqlalchemy import Column, Integer, String, DateTime, Text, Boolean
-from sqlalchemy.ext.declarative import declarative_base
-from datetime import datetime
-from pydantic import BaseModel
+from datetime import datetime, timezone
+
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import declarative_base
 
 Base = declarative_base()
 
 
+def now():
+    return datetime.now(timezone.utc)
+
+
 class Chat(Base):
     __tablename__ = "chats"
-    
-    id = Column(Integer, primary_key=True, index=True)
-    name = Column(String, index=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    deleted_at = Column(DateTime, nullable=True)
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=now)
+    deleted_at = Column(DateTime(timezone=True))
 
 
 class Message(Base):
     __tablename__ = "messages"
-    
-    id = Column(Integer, primary_key=True, index=True)
-    channel_id = Column(Integer, index=True)
-    message = Column(Text)
+
+    id = Column(Integer, primary_key=True)
+    channel_id = Column(Integer, ForeignKey("chats.id"), index=True, nullable=False)
+    message = Column(Text, nullable=False)
     is_system = Column(Boolean, default=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=now)
 
 
 class ChatCreate(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=200)
 
 
 class ChatResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     name: str
     created_at: datetime
@@ -37,11 +44,12 @@ class ChatResponse(BaseModel):
 
 class MessageCreate(BaseModel):
     channel_id: int
-    message: str
-    is_system: bool = False
+    message: str = Field(min_length=1, max_length=20_000)
 
 
 class MessageResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     channel_id: int
     message: str

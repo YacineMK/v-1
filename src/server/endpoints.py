@@ -46,8 +46,7 @@ async def send_message(request: MessageCreate, db: Session = Depends(get_db)):
 
     msg = Message(
         channel_id=request.channel_id,
-        message=request.message,
-        is_system=request.is_system
+        message=request.message
     )
     db.add(msg)
     db.commit()
