@@ -1,4 +1,5 @@
 import {
+  Button,
   Sidebar,
   SidebarContent,
   SidebarGroup,
@@ -11,18 +12,21 @@ import {
   SidebarTrigger,
 } from "glisse";
 import type { Channel } from "./api";
+import { plus } from "./icons";
 
 interface Props {
   channels: Channel[];
   openId: number | null;
   onOpen: (id: number) => void;
+  onNew: () => void;
 }
 
-export function Sites({ channels, openId, onOpen }: Props) {
+export function Sites({ channels, openId, onOpen, onNew }: Props) {
   return (
     <Sidebar aria-label="Sites" value={openId === null ? null : String(openId)} onValueChange={(id) => onOpen(Number(id))}>
       <SidebarHeader>
         <SidebarTrigger />
+        <Button icon={plus} aria-label="New site" onClick={onNew} />
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
