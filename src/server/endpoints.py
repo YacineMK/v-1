@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from infra.db.models import Chat, ChatCreate, ChatResponse, Message, MessageCreate, MessageResponse
 from infra.db.postgres import get_db
+from infra.sandbox import Sandbox
 
 router = APIRouter(prefix="/v1")
 
@@ -15,6 +16,12 @@ def get_chat(channel_id: int, db: Session = Depends(get_db)) -> Chat:
     if chat is None or chat.deleted_at:
         raise HTTPException(status_code=404, detail="Channel not found")
     return chat
+
+
+def get_sandbox(chat: Chat = Depends(get_chat)) -> Sandbox:
+    if chat.sandbox_id is None:
+        raise HTTPException(status_code=404, detail="This channel has no site yet")
+    return Sandbox(chat.sandbox_id)
 
 
 @router.post("/channels", response_model=ChatResponse)
@@ -64,3 +71,8 @@ def get_message(message_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Message not found")
     get_chat(message.channel_id, db)
     return message
+
+
+@router.get("/channels/{channel_id}/preview")
+def get_preview(sandbox: Sandbox = Depends(get_sandbox)):
+    return sandbox.preview()
