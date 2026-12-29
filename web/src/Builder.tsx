@@ -1,24 +1,44 @@
-import { SidebarInset, SidebarProvider, Spinner } from "glisse";
-import { useEffect, useState } from "react";
-import { api, type Channel } from "./api";
+import { Button, Dialog, SidebarInset, SidebarProvider, Spinner } from "glisse";
+import { useCallback, useEffect, useState } from "react";
+import { api, ApiError, type Channel } from "./api";
 import { Sites } from "./Sites";
 
-export function Builder() {
+export function Builder({ onSignOut }: { onSignOut: () => void }) {
   const [channels, setChannels] = useState<Channel[] | null>(null);
+  const [error, setError] = useState("");
   const [openId, setOpenId] = useState(Number(location.hash.slice(1)) || null);
 
+  const onError = useCallback(
+    (error: Error) => {
+      if (error instanceof ApiError && error.status === 401) onSignOut();
+      else setError(error.message);
+    },
+    [onSignOut],
+  );
+
   useEffect(() => {
-    api.channels().then(setChannels);
-  }, []);
+    api.channels().then(setChannels).catch(onError);
+  }, [onError]);
 
   useEffect(() => {
     history.replaceState(null, "", openId === null ? "/" : `#${openId}`);
   }, [openId]);
 
+  const problem = (
+    <Dialog
+      open={error !== ""}
+      onOpenChange={() => setError("")}
+      title="Something went wrong"
+      description={error}
+      actions={<Button onClick={() => setError("")}>OK</Button>}
+    />
+  );
+
   if (channels === null) {
     return (
       <main className="center">
         <Spinner size="lg" aria-label="Loading your sites" />
+        {problem}
       </main>
     );
   }
@@ -28,6 +48,7 @@ export function Builder() {
     <SidebarProvider className="builder">
       <Sites channels={channels.toReversed()} openId={openId} onOpen={setOpenId} />
       <SidebarInset>{channel?.name}</SidebarInset>
+      {problem}
     </SidebarProvider>
   );
 }
