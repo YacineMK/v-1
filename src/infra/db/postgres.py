@@ -14,7 +14,7 @@ engine = create_engine(
     ),
     pool_pre_ping=True,
 )
-SessionLocal = sessionmaker(bind=engine)
+SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 
 def get_db():

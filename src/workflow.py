@@ -1,84 +1,59 @@
-from typing import List
-import json
+from agno.agent import Agent
+from agno.run.base import RunStatus
+from sqlalchemy.orm import Session
 
-from agno.workflow import Workflow, Step
-from agno.workflow.router import Router
-from agno.workflow.types import StepInput, StepOutput
-
-from agents.orchestrator import agent as orchestrator
-from agents.planner import agent as planner
 from agents.designer import agent as designer
-from agents.developer import agent as coder
-from agents.qa import agent as qa_agent
+from agents.developer import create_developer
+from agents.orchestrator import Route, agent as orchestrator
+from agents.planner import agent as planner
+from agents.qa import create_qa
+from infra.db.models import Chat
+from infra.sandbox import Sandbox
 
 
-planner_step = Step(
-    name="planner",
-    agent=planner,
-    description="Plan the product",
-)
-
-designer_step = Step(
-    name="designer",
-    agent=designer,
-    description="Design the product",
-)
-
-coder_step = Step(
-    name="coder",
-    agent=coder,
-    description="Write the code",
-)
-
-qa_step = Step(
-    name="qa",
-    agent=qa_agent,
-    description="QA validation",
-)
+def ask(agent: Agent, prompt: str):
+    response = agent.run(prompt)
+    # agno reports model errors as normal text, so check the status.
+    if response.status == RunStatus.error or not response.content:
+        raise RuntimeError(f"{agent.name} failed: {response.content}")
+    return response.content
 
 
-def route_pipeline(step_input: StepInput) -> List[Step]:
-    content = step_input.previous_step_content or ""
+def run(session: Session, chat: Chat, conversation: str) -> tuple[str, str]:
+    """Handle the last message of a conversation. Returns its final status and the reply."""
+    route = ask(orchestrator, conversation)
+    if not isinstance(route, Route):
+        raise RuntimeError(f"Orchestrator returned an invalid answer: {route}")
+    if route.status == "need_info":
+        return "completed", "\n".join(f"{q.question} ({' / '.join(q.options)})" for q in route.questions)
+    if route.status == "blocked":
+        return "completed", route.message or "This request cannot be processed."
 
-    try:
-        content = content.replace("```json\n", "").replace("\n```", "").strip()
-        data = json.loads(content)
-    except (json.JSONDecodeError, AttributeError):
-        return []
+    first_build = chat.sandbox_id is None
+    steps = ["planner", "designer", "coder"] if first_build or route.mode == "create_project" else route.agents
+    brief = f"<request>\n{route.model_dump_json(exclude_none=True)}\n</request>\n\n<conversation>\n{conversation}\n</conversation>"
 
-    mode = data.get("mode")
+    # Commit after each step, so a failed build keeps the work already paid for.
+    if "planner" in steps:
+        chat.plan = ask(planner, f"{brief}\n\n<current_plan>\n{chat.plan}\n</current_plan>")
+        session.commit()
+    brief += f"\n\n<plan>\n{chat.plan}\n</plan>"
+    if "designer" in steps:
+        chat.design = ask(designer, f"{brief}\n\n<current_design>\n{chat.design}\n</current_design>")
+        session.commit()
+    brief += f"\n\n<design>\n{chat.design}\n</design>"
 
-    if mode == "create_project":
-        return [planner_step, designer_step, coder_step, qa_step]
+    if first_build:
+        chat.sandbox_id = Sandbox.create().id
+        session.commit()
+    sandbox = Sandbox(chat.sandbox_id)
+    sandbox.start()
 
-    if mode == "modify_project":
-        pipeline = data.get("agents_pipeline", [])
-        steps = []
-        if "planner" in pipeline:
-            steps.append(planner_step)
-        if "designer" in pipeline:
-            steps.append(designer_step)
-        if "coder" in pipeline or "qa" in pipeline:
-            # Always run QA after coder — no loop, just sequential
-            steps.append(coder_step)
-            steps.append(qa_step)
-        return steps
+    summary = ask(create_developer(sandbox), brief)
+    ask(create_qa(sandbox), brief)
 
-    return []
-
-
-product_workflow = Workflow(
-    name="Product Creation Pipeline",
-    steps=[
-        Step(
-            name="orchestrator",
-            agent=orchestrator,
-            description="Parse user intent and route pipeline",
-        ),
-        Router(
-            name="pipeline_router",
-            selector=route_pipeline,
-            choices=[planner_step, designer_step, coder_step, qa_step],
-        ),
-    ],
-)
+    build = sandbox.run("pnpm run build", timeout=300)
+    if not build["success"]:
+        return "failed", f"The site does not build yet:\n{build['output'][-2000:]}"
+    note = f"\n\n{route.message}" if route.message else ""
+    return "completed", f"{summary}{note}\n\nPreview: {sandbox.preview()['url']}"
