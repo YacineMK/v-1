@@ -1,9 +1,10 @@
 from agno.agent import Agent
 from agno.models.google import Gemini
-from utils.settings import config
+
 from config.prompts import load_prompt
 from infra.sandbox import Sandbox
 from tools.coding_tools import CodingTools
+from utils.settings import config
 
 
 def create_qa(sandbox: Sandbox) -> Agent:

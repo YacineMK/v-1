@@ -1,7 +1,8 @@
 from agno.agent import Agent
 from agno.models.google import Gemini
-from utils.settings import config
+
 from config.prompts import load_prompt
+from utils.settings import config
 
 agent = Agent(
     name="Planner Agent",

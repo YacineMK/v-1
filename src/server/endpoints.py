@@ -4,7 +4,14 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from infra.db.models import Chat, ChatCreate, ChatResponse, Message, MessageCreate, MessageResponse
+from infra.db.models import (
+    Chat,
+    ChatCreate,
+    ChatResponse,
+    Message,
+    MessageCreate,
+    MessageResponse,
+)
 from infra.db.postgres import get_db
 from infra.sandbox import Sandbox
 from server.auth import require_api_key

@@ -1,8 +1,9 @@
 from agno.agent import Agent
 from agno.models.google import Gemini
-from utils.settings import config
+
 from config.prompts import load_prompt
 from tools.images import get_image_url
+from utils.settings import config
 
 agent = Agent(
     name="Sr Ui/Ux Designer Agent",
