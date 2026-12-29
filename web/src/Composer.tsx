@@ -44,7 +44,15 @@ export function Composer({ placeholder, onSend, onError }: Props) {
           maxLength={20000}
           dir="auto"
         />
-        <Button type="submit" variant="filled" size="lg" icon={send} aria-label="Send" loading={sending} disabled={!text.trim()} />
+        <Button
+          type="submit"
+          variant="filled"
+          size="lg"
+          icon={send}
+          aria-label="Send"
+          loading={sending}
+          disabled={!text.trim()}
+        />
       </form>
     </Glass>
   );

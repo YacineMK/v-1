@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, type Channel, type Message } from "./api";
 import { Chat } from "./Chat";
 import { Composer } from "./Composer";
+import { LivePreview } from "./LivePreview";
 
 export function Site({ channel, onError }: { channel: Channel; onError: (error: Error) => void }) {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -26,9 +27,12 @@ export function Site({ channel, onError }: { channel: Channel; onError: (error: 
   }
 
   return (
-    <section className="talk">
-      <Chat messages={messages} onRetry={(text) => send(text).catch(onError)} />
-      <Composer placeholder="Ask for a change" onSend={send} onError={onError} />
-    </section>
+    <div className="site">
+      <section className="talk">
+        <Chat messages={messages} onRetry={(text) => send(text).catch(onError)} />
+        <Composer placeholder="Ask for a change" onSend={send} onError={onError} />
+      </section>
+      <LivePreview channelId={channel.id} building={building} />
+    </div>
   );
 }

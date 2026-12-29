@@ -29,7 +29,11 @@ export function Sites({ channels, openId, onOpen, onNew, onDelete }: Props) {
   const [deleting, setDeleting] = useState<Channel | null>(null);
 
   return (
-    <Sidebar aria-label="Sites" value={openId === null ? null : String(openId)} onValueChange={(id) => onOpen(Number(id))}>
+    <Sidebar
+      aria-label="Sites"
+      value={openId === null ? null : String(openId)}
+      onValueChange={(id) => onOpen(Number(id))}
+    >
       <SidebarHeader>
         <SidebarTrigger />
         <Button icon={plus} aria-label="New site" onClick={onNew} />

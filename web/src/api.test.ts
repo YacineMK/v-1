@@ -2,7 +2,10 @@ import { expect, test, vi } from "vitest";
 import { api } from "./api";
 
 const respond = (status: number, body: string) =>
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(body, { status })));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(body, { status })),
+  );
 
 test("sends the message", async () => {
   respond(200, '{"id": 7}');

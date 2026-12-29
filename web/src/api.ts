@@ -25,7 +25,10 @@ async function request(path: string, method = "GET", body?: object): Promise<Res
     body: body && JSON.stringify(body),
   });
   if (!response.ok) {
-    const detail = await response.json().then((error) => error.detail, () => null);
+    const detail = await response.json().then(
+      (error) => error.detail,
+      () => null,
+    );
     throw new Error(typeof detail === "string" ? detail : `The server answered ${response.status}`);
   }
   return response;
@@ -38,7 +41,8 @@ export const api = {
   createChannel: (name: string) => json<Channel>(request("/channels", "POST", { name })),
   deleteChannel: (id: number) => request(`/channels/${id}`, "DELETE"),
   messages: (id: number) => json<Message[]>(request(`/channels/${id}/messages`)),
-  sendMessage: (id: number, message: string) => json<Message>(request("/messages", "POST", { channel_id: id, message })),
+  sendMessage: (id: number, message: string) =>
+    json<Message>(request("/messages", "POST", { channel_id: id, message })),
   preview: (id: number) => json<Preview>(request(`/channels/${id}/preview`)),
   download: async (id: number) => (await request(`/channels/${id}/download`)).blob(),
 };

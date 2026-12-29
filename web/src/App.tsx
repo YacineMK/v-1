@@ -54,7 +54,13 @@ export function App() {
   const channel = channels.find(({ id }) => id === openId);
   return (
     <SidebarProvider className="builder">
-      <Sites channels={channels.toReversed()} openId={openId} onOpen={setOpenId} onNew={() => setOpenId(null)} onDelete={remove} />
+      <Sites
+        channels={channels.toReversed()}
+        openId={openId}
+        onOpen={setOpenId}
+        onNew={() => setOpenId(null)}
+        onDelete={remove}
+      />
       <SidebarInset>
         {channel ? (
           <Site key={channel.id} channel={channel} onError={onError} />
