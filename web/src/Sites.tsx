@@ -36,9 +36,16 @@ export function Sites({ channels, openId, onOpen, onNew, onDelete }: Props) {
     >
       <SidebarHeader>
         <SidebarTrigger />
-        <Button icon={plus} aria-label="New site" onClick={onNew} />
       </SidebarHeader>
       <SidebarContent>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton onClick={onNew}>
+              {plus}
+              <span>New site</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
         <SidebarGroup>
           <SidebarGroupLabel>Your sites</SidebarGroupLabel>
           <SidebarGroupContent>
