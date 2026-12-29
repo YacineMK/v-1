@@ -3,7 +3,6 @@ from agno.models.google import Gemini
 from utils.settings import config
 from config.prompts.developer import system
 from tools.coding_tools import CodingTools
-from agno.models.anthropic import Claude
 
 
 agent = Agent(
@@ -15,13 +14,6 @@ agent = Agent(
         top_p=0.95,
         top_k=40,
     ),
-    # model=Claude(
-    #     id="claude-sonnet-4-6",
-    #     api_key=config.ANTHROPIC_API_KEY,
-    #     temperature=0.2,
-    #     top_p=0.95,
-    #     top_k=40,
-    # ),
     tools=[CodingTools()],
     instructions=system,
     markdown=False,

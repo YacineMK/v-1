@@ -2,7 +2,6 @@ from agno.agent import Agent
 from agno.models.google import Gemini
 from utils.settings import config
 from config.prompts.planner import system
-from agno.models.anthropic import Claude
 
 agent = Agent(
     name="Planner Agent",
@@ -18,4 +17,3 @@ agent = Agent(
     debug_mode=True,
     add_history_to_context=True
 )
-
