@@ -1,74 +1,77 @@
-import asyncio
-import json
-from utils.settings import config
-from infra.cache.redis import redis_bus
-from infra.db.postgres import db, get_db
-from workflow import product_workflow
-from infra.db.models.models import Message
+import logging
+import time
 
-if not config.GOOGLE_API_KEY:
-    raise RuntimeError("Missing GOOGLE_API_KEY")
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+
+import workflow
+from infra.db.models import Chat, Message
+from infra.db.postgres import SessionLocal
+
+HISTORY = 20
+
+logger = logging.getLogger("worker")
 
 
-async def process_and_save(data: dict):
+def claim(session: Session) -> Message | None:
+    message = session.scalars(
+        select(Message)
+        .join(Chat)
+        .where(Message.status == "pending", Chat.deleted_at.is_(None))
+        .order_by(Message.id)
+        .limit(1)
+        .with_for_update(of=Message, skip_locked=True)
+    ).first()
+    if message:
+        message.status = "in_progress"
+    session.commit()
+    return message
+
+
+def conversation(session: Session, message: Message) -> str:
+    history = session.scalars(
+        select(Message)
+        .where(Message.channel_id == message.channel_id, Message.status != "pending", Message.id != message.id)
+        .order_by(Message.id.desc())
+        .limit(HISTORY)
+    ).all()
+    return "\n\n".join(
+        f"{'assistant' if m.is_system else 'user'}: {m.message}" for m in [*reversed(history), message]
+    )
+
+
+def process(session: Session, message: Message) -> None:
+    logger.info("Message %s: started", message.id)
     try:
-        channel_id = data.get("channel_id")
-        input_data = data.get("data", {})
-
-        if not channel_id:
-            raise ValueError("Missing channel_id")
-
-        print(f"[WORKER] Processing channel {channel_id}")
-        print(f"[WORKER] Input data: {input_data}")
-
-        workflow_response = product_workflow.run(input=json.dumps(input_data))
-
-        print(f"[WORKER] Workflow completed for channel {channel_id}")
-        print(f"[WORKER] Response: {workflow_response}")
-
-        session = db.get_session()
-        try:
-            response_content = workflow_response.content if hasattr(workflow_response, 'content') else str(workflow_response)
-            
-            msg = Message(
-                channel_id=int(channel_id),
-                message=response_content,
-                is_system=True
-            )
-            session.add(msg)
-            session.commit()
-            print(f"[WORKER] Saved to database - Message ID: {msg.id}")
-        finally:
-            session.close()
-
-        print(f"[SUCCESS] Channel {channel_id} completed")
-
-    except Exception as e:
-        print(f"[ERROR] Channel {channel_id}: {type(e).__name__}: {e}")
-        import traceback
-        traceback.print_exc()
+        chat = session.get(Chat, message.channel_id)
+        status, reply = workflow.run(session, chat, conversation(session, message))
+    except Exception:
+        logger.exception("Message %s: failed", message.id)
+        session.rollback()
+        status, reply = "failed", "Something went wrong during the build. Please send your request again."
+    message.status = status
+    session.add(Message(channel_id=message.channel_id, message=reply, is_system=True, status="completed"))
+    session.commit()
+    logger.info("Message %s: %s", message.id, status)
 
 
-def sync_handler(data: dict):
-    print(f"[QUEUE] Task received from Redis")
-    print(f"[QUEUE] Data: {data}")
-    asyncio.run(process_and_save(data))
+def fail_interrupted(session: Session) -> None:
+    session.execute(update(Message).where(Message.status == "in_progress").values(status="failed"))
+    session.commit()
 
 
-def main():
-    print("[BOOT] Worker starting...")
-    redis_bus.start_worker("task_channel", sync_handler)
-
-    print("[LISTENING] task_channel")
-    try:
-        while True:
-            pass
-    except KeyboardInterrupt:
-        print("[SHUTDOWN] Closing DB connections...")
-        try:
-            asyncio.run(db.close())
-        except Exception:
-            pass
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    with SessionLocal() as session:
+        fail_interrupted(session)
+    logger.info("Waiting for messages")
+    while True:
+        with SessionLocal() as session:
+            message = claim(session)
+            if message:
+                process(session, message)
+        if not message:
+            time.sleep(2)
 
 
 if __name__ == "__main__":

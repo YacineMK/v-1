@@ -1,0 +1,17 @@
+http:
+  middlewares:
+    sandbox-preview-embed:
+      headers:
+        customResponseHeaders:
+          X-Frame-Options: ""
+  routers:
+    sandbox-wake:
+      rule: "HostRegexp(`^s-[0-9A-Za-z]+-[0-9]+\\.preview\\..+$`)"
+      entryPoints: [web]
+      service: sandbox-wake
+      priority: 1
+  services:
+    sandbox-wake:
+      loadBalancer:
+        servers:
+          - url: "http://sandboxd:9000"
