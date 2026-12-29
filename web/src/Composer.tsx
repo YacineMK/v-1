@@ -1,0 +1,42 @@
+import { Button, Glass } from "glisse";
+import { useState, type FormEvent } from "react";
+import { send } from "./icons";
+
+interface Props {
+  placeholder: string;
+  onSend: (text: string) => Promise<void>;
+}
+
+export function Composer({ placeholder, onSend }: Props) {
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+
+  async function submit(event?: FormEvent) {
+    event?.preventDefault();
+    if (sending || !text.trim()) return;
+    setSending(true);
+    try {
+      await onSend(text.trim());
+      setText("");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <Glass className="composer">
+      <form onSubmit={submit}>
+        <textarea
+          aria-label="Message"
+          placeholder={placeholder}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          rows={2}
+          maxLength={20000}
+          dir="auto"
+        />
+        <Button type="submit" variant="filled" size="lg" icon={send} aria-label="Send" loading={sending} disabled={!text.trim()} />
+      </form>
+    </Glass>
+  );
+}
