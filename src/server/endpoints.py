@@ -30,6 +30,11 @@ def list_channels(db: Session = Depends(get_db)):
     return db.scalars(select(Chat).where(Chat.deleted_at.is_(None)).order_by(Chat.id)).all()
 
 
+@router.get("/channels/{channel_id}", response_model=ChatResponse)
+def get_channel(chat: Chat = Depends(get_chat)):
+    return chat
+
+
 @router.delete("/channels/{channel_id}")
 def delete_channel(chat: Chat = Depends(get_chat), db: Session = Depends(get_db)):
     chat.deleted_at = datetime.now(timezone.utc)
