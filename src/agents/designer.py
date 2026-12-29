@@ -1,10 +1,8 @@
 from agno.agent import Agent
-from agno.skills import Skills, LocalSkills
 from agno.models.google import Gemini
 from utils.settings import config
 from config.prompts.designer import system
 from tools.lorem_flickr import get_image_url
-from config.skills.designer import designer_skills
 from agno.models.anthropic import Claude
 
 agent = Agent(
@@ -24,7 +22,6 @@ agent = Agent(
     #     top_k=40,
     # ),
     tools=[get_image_url],
-    skills=designer_skills,
     instructions=system,
     markdown=False,
     debug_mode=True,
