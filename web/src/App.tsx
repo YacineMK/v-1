@@ -40,14 +40,17 @@ export function App() {
   }
 
   function open(channel: Channel) {
-    setChannels([...channels!, channel]);
+    setChannels((all) => [...(all ?? []), channel]);
     setOpenId(channel.id);
   }
 
   function remove(id: number) {
     api
       .deleteChannel(id)
-      .then(() => setChannels(channels!.filter((channel) => channel.id !== id)))
+      .then(() => {
+        setChannels((all) => all && all.filter((channel) => channel.id !== id));
+        setOpenId((open) => (open === id ? null : open));
+      })
       .catch(onError);
   }
 
