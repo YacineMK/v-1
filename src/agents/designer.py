@@ -1,7 +1,7 @@
 from agno.agent import Agent
 from agno.models.google import Gemini
 from utils.settings import config
-from config.prompts.designer import system
+from config.prompts import load_prompt
 from tools.images import get_image_url
 
 agent = Agent(
@@ -14,6 +14,6 @@ agent = Agent(
         top_k=64,
     ),
     tools=[get_image_url],
-    instructions=system,
+    instructions=load_prompt("designer"),
     markdown=False,
 )

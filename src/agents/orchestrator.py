@@ -1,7 +1,7 @@
 from agno.agent import Agent
 from agno.models.google import Gemini
 from utils.settings import config
-from config.prompts.orchestrator import system
+from config.prompts import load_prompt
 
 agent = Agent(
     name="Orchestrator Agent",
@@ -12,6 +12,6 @@ agent = Agent(
         top_p=0.95,
         top_k=40,
     ),
-    instructions=system,
+    instructions=load_prompt("orchestrator"),
     markdown=False,
 )

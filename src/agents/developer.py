@@ -1,7 +1,7 @@
 from agno.agent import Agent
 from agno.models.google import Gemini
 from utils.settings import config
-from config.prompts.developer import system
+from config.prompts import load_prompt
 from tools.coding_tools import CodingTools
 
 
@@ -15,6 +15,6 @@ agent = Agent(
         top_k=40,
     ),
     tools=[CodingTools()],
-    instructions=system,
+    instructions=load_prompt("developer"),
     markdown=False,
 )
