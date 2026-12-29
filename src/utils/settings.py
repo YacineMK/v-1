@@ -11,10 +11,6 @@ class Config:
     POSTGRES_HOST = os.getenv("POSTGRES_HOST", "localhost")
     POSTGRES_PORT = int(os.getenv("POSTGRES_PORT", 5432))
 
-    REDIS_HOST = os.getenv("REDIS_HOST")
-    REDIS_PORT = int(os.getenv("REDIS_PORT", 6379))
-    REDIS_DB = int(os.getenv("REDIS_DB", 0))
-
     SANDBOXD_URL = os.getenv("SANDBOXD_URL", "http://localhost:9090")
     SANDBOXD_TOKEN = os.environ["SANDBOXD_TOKEN"]
 
