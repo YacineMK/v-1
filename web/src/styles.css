@@ -12,26 +12,8 @@
     sans-serif;
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-}
-
 html,
 body,
 #root {
-  height: 100%;
-}
-
-.center {
-  position: relative;
-  min-height: 100%;
-  display: grid;
-  place-content: center;
-  padding: 24px;
-}
-
-.builder {
-  position: relative;
   height: 100%;
 }

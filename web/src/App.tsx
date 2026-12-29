@@ -32,7 +32,7 @@ export function App() {
 
   if (channels === null) {
     return (
-      <main className="center">
+      <main className="relative grid h-full place-content-center">
         <Spinner size="lg" aria-label="Loading your sites" />
         {problem}
       </main>
@@ -56,7 +56,7 @@ export function App() {
 
   const channel = channels.find(({ id }) => id === openId);
   return (
-    <SidebarProvider className="builder">
+    <SidebarProvider className="relative h-full">
       <Sites
         channels={channels.toReversed()}
         openId={openId}
