@@ -14,7 +14,6 @@ logger = logging.getLogger("worker")
 
 
 def claim(session: Session) -> Message | None:
-    """Take the oldest waiting message."""
     message = session.scalars(
         select(Message)
         .join(Chat)
@@ -30,7 +29,6 @@ def claim(session: Session) -> Message | None:
 
 
 def conversation(session: Session, message: Message) -> str:
-    """The recent chat of a channel, ending with the given message."""
     history = session.scalars(
         select(Message)
         .where(Message.channel_id == message.channel_id, Message.status != "pending", Message.id != message.id)
@@ -58,8 +56,6 @@ def process(session: Session, message: Message) -> None:
 
 
 def fail_interrupted(session: Session) -> None:
-    """Close the builds that a crash or restart cut short."""
-    # shortcut: assumes a single worker, add a heartbeat column before running several.
     session.execute(update(Message).where(Message.status == "in_progress").values(status="failed"))
     session.commit()
 

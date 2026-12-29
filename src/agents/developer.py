@@ -19,6 +19,5 @@ def create_developer(sandbox: Sandbox) -> Agent:
         tools=[CodingTools(sandbox)],
         instructions=load_prompt("developer"),
         markdown=False,
-        # Stops an endless fix loop from burning money.
         tool_call_limit=150,
     )

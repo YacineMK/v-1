@@ -52,7 +52,6 @@ def delete_channel(chat: Chat = Depends(get_chat), db: Session = Depends(get_db)
 
 @router.post("/messages", response_model=MessageResponse)
 def send_message(request: MessageCreate, db: Session = Depends(get_db)):
-    """Save the message. The worker picks it up and answers in the same channel."""
     get_chat(request.channel_id, db)
     message = Message(channel_id=request.channel_id, message=request.message)
     db.add(message)
@@ -81,7 +80,6 @@ def get_preview(sandbox: Sandbox = Depends(get_sandbox)):
 
 @router.get("/channels/{channel_id}/download")
 def download_site(channel_id: int, sandbox: Sandbox = Depends(get_sandbox)):
-    """The source code of the site as a zip."""
     return Response(
         sandbox.export(),
         media_type="application/zip",

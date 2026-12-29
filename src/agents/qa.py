@@ -19,6 +19,5 @@ def create_qa(sandbox: Sandbox) -> Agent:
         instructions=load_prompt("qa"),
         tools=[CodingTools(sandbox)],
         markdown=False,
-        # Stops an endless fix loop from burning money.
         tool_call_limit=60,
     )

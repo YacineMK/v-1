@@ -26,14 +26,11 @@ def request(method: str, path: str, **kwargs) -> httpx.Response:
 
 
 class Sandbox:
-    """One site project running in sandboxd. File paths are relative to the project root."""
-
     def __init__(self, id: str):
         self.id = id
 
     @classmethod
     def create(cls) -> "Sandbox":
-        """Start a sandbox with a fresh copy of the site template."""
         body = {
             "ports": [3000],
             "git": {"repo_url": TEMPLATE_REPO, "branch": "main"},
@@ -42,7 +39,6 @@ class Sandbox:
         return cls(request("POST", "/sandbox", json=body, timeout=300).json()["id"])
 
     def start(self, timeout: int = 300) -> None:
-        """Wake the sandbox and wait for its dev server, which installs packages first."""
         request("POST", f"/v1/sandboxes/{self.id}/start")
         deadline = time.monotonic() + timeout
         while self.preview()["status"] != "ready":
@@ -55,7 +51,6 @@ class Sandbox:
         return {"url": preview["url"], "status": preview["status"]}
 
     def run(self, command: str, timeout: int = 120) -> dict:
-        """Run a shell command in the project root."""
         cmd = ["timeout", str(timeout), "bash", "-lc", f"cd ~/workspace/app && {command}"]
         result = request("POST", f"/sandbox/{self.id}/exec", json={"cmd": cmd}, timeout=timeout + 30).json()
         output = (result["stdout"] + "\n" + result["stderr"]).strip()
@@ -77,5 +72,4 @@ class Sandbox:
         request("PUT", f"/v1/sandboxes/{self.id}/files", params={"path": path}, content=content.encode())
 
     def export(self) -> bytes:
-        """The project source as a zip, without node_modules."""
         return request("GET", f"/v1/sandboxes/{self.id}/export").content

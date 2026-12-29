@@ -13,14 +13,12 @@ from infra.sandbox import Sandbox
 
 def ask(agent: Agent, prompt: str):
     response = agent.run(prompt)
-    # agno reports model errors as normal text, so check the status.
     if response.status == RunStatus.error or not response.content:
         raise RuntimeError(f"{agent.name} failed: {response.content}")
     return response.content
 
 
 def run(session: Session, chat: Chat, conversation: str) -> tuple[str, str]:
-    """Handle the last message of a conversation. Returns its final status and the reply."""
     route = ask(orchestrator, conversation)
     if not isinstance(route, Route):
         raise RuntimeError(f"Orchestrator returned an invalid answer: {route}")
@@ -33,7 +31,6 @@ def run(session: Session, chat: Chat, conversation: str) -> tuple[str, str]:
     steps = ["planner", "designer"] if first_build or route.mode == "create_project" else route.agents
     brief = f"<request>\n{route.model_dump_json(exclude_none=True)}\n</request>\n\n<conversation>\n{conversation}\n</conversation>"
 
-    # Commit after each step, so a failed build keeps the work already paid for.
     if "planner" in steps:
         chat.plan = ask(planner, f"{brief}\n\n<current_plan>\n{chat.plan}\n</current_plan>")
         session.commit()

@@ -31,7 +31,7 @@ services:
     <<: *app
     command: python worker.py
     depends_on:
-      api: # the api creates the tables
+      api:
         condition: service_healthy
       sandboxd:
         condition: service_healthy
@@ -69,7 +69,6 @@ services:
       PREVIEW_ENTRYPOINT: web
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      # sandboxd hands this path to the host Docker, so both sides must match.
       - ${SANDBOXD_DATA_DIR:-/var/lib/sandboxd}:${SANDBOXD_DATA_DIR:-/var/lib/sandboxd}
     networks: [backend, sandboxes]
     depends_on:
@@ -80,7 +79,6 @@ services:
       interval: 5s
       retries: 10
 
-  # Only here so that compose downloads the image sandboxd starts sandboxes from.
   sandbox-image:
     image: ghcr.io/tastyeffectco/sandboxd-base:0.3.30
     command: "true"
@@ -96,7 +94,6 @@ services:
       - --providers.docker.constraints=Label(`sandboxd.managed`,`true`)
       - --providers.docker.network=builder_sandboxes
       - --providers.file.filename=/etc/traefik/dynamic.yml
-      # sandboxd reads this log to know which sandboxes are in use.
       - --accesslog.format=json
       - --accesslog.filepath=${SANDBOXD_DATA_DIR:-/var/lib/sandboxd}/log/traefik-access.log
     ports:
@@ -107,8 +104,6 @@ services:
       - ${SANDBOXD_DATA_DIR:-/var/lib/sandboxd}/log:${SANDBOXD_DATA_DIR:-/var/lib/sandboxd}/log
     networks: [sandboxes]
 
-# Generated sites run on their own network, away from the database and the API.
-# Fixed subnets, because a VPN that routes all private ranges leaves Docker none to pick.
 networks:
   backend:
     ipam:

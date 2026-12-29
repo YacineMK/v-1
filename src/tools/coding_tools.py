@@ -14,8 +14,6 @@ def _kebab(name: str) -> str:
 
 
 class CodingTools(Toolkit):
-    """Lets an agent work on the project inside one sandbox."""
-
     def __init__(self, sandbox: Sandbox):
         self.sandbox = sandbox
         super().__init__(
