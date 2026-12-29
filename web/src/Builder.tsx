@@ -5,11 +5,15 @@ import { Sites } from "./Sites";
 
 export function Builder() {
   const [channels, setChannels] = useState<Channel[] | null>(null);
-  const [openId, setOpenId] = useState<number | null>(null);
+  const [openId, setOpenId] = useState(Number(location.hash.slice(1)) || null);
 
   useEffect(() => {
     api.channels().then(setChannels);
   }, []);
+
+  useEffect(() => {
+    history.replaceState(null, "", openId === null ? "/" : `#${openId}`);
+  }, [openId]);
 
   if (channels === null) {
     return (
