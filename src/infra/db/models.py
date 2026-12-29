@@ -16,6 +16,9 @@ class Chat(Base):
 
     id = Column(Integer, primary_key=True)
     name = Column(String, nullable=False)
+    sandbox_id = Column(String)
+    plan = Column(Text)
+    design = Column(Text)
     created_at = Column(DateTime(timezone=True), default=now)
     deleted_at = Column(DateTime(timezone=True))
 
