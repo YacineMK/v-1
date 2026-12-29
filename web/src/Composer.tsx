@@ -31,6 +31,12 @@ export function Composer({ placeholder, onSend }: Props) {
           placeholder={placeholder}
           value={text}
           onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              submit();
+            }
+          }}
           rows={2}
           maxLength={20000}
           dir="auto"
