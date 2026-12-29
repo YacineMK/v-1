@@ -52,3 +52,8 @@ h1 {
 [role="alert"] {
   color: #9b001d;
 }
+
+.builder {
+  position: relative;
+  height: 100%;
+}
