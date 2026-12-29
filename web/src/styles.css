@@ -23,3 +23,32 @@ body,
   height: 100%;
   object-fit: cover;
 }
+
+.center {
+  position: relative;
+  min-height: 100%;
+  display: grid;
+  place-content: center;
+  padding: 24px;
+}
+
+.card {
+  width: min(360px, calc(100vw - 48px));
+  border-radius: 28px;
+  padding: 28px;
+}
+
+.card form {
+  display: grid;
+  gap: 12px;
+}
+
+h1 {
+  font-size: 26px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+[role="alert"] {
+  color: #9b001d;
+}
