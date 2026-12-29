@@ -30,7 +30,7 @@ export function Composer({ placeholder, onSend, onError }: Props) {
     <Glass className="rounded-3xl p-2">
       <form onSubmit={submit} className="flex items-end gap-2">
         <textarea
-          className="field-sizing-content max-h-50 min-w-0 flex-1 resize-none px-2.5 py-2 placeholder:text-neutral-800"
+          className="field-sizing-content max-h-50 min-w-0 flex-1 resize-none rounded-2xl px-2.5 py-2 outline-(--lg-fill) placeholder:text-neutral-800"
           aria-label="Message"
           placeholder={placeholder}
           value={text}
