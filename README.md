@@ -44,7 +44,9 @@ endpoint in the browser:
 
 ## Build a site
 
-<img src="docs/demo.gif" alt="Terminal: creating a channel, sending a message and reading the saved chat" width="850">
+<img src="docs/build.gif" alt="Animation: a chat message goes to the planner, designer, developer and QA, and the shop takes shape" width="850">
+
+<sub>How a build runs. Shortened: a real build takes longer.</sub>
 
 ```bash
 API=http://localhost:7777/v1
