@@ -46,7 +46,7 @@ export function Builder({ onSignOut }: { onSignOut: () => void }) {
   const channel = channels.find(({ id }) => id === openId);
   return (
     <SidebarProvider className="builder">
-      <Sites channels={channels.toReversed()} openId={openId} onOpen={setOpenId} />
+      <Sites channels={channels.toReversed()} openId={openId} onOpen={setOpenId} onSignOut={onSignOut} />
       <SidebarInset>{channel?.name}</SidebarInset>
       {problem}
     </SidebarProvider>
