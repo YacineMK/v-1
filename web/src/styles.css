@@ -91,3 +91,7 @@ h1 {
   background: var(--lg-fill);
   color: #fff;
 }
+
+a {
+  color: inherit;
+}
