@@ -1,5 +1,26 @@
+x-app: &app
+  build: .
+  image: website-builder
+  restart: unless-stopped
+  environment:
+    API_KEY: ${API_KEY:?set API_KEY in .env}
+    GOOGLE_API_KEY: ${GOOGLE_API_KEY:?set GOOGLE_API_KEY in .env}
+    POSTGRES_USER: ${POSTGRES_USER:-builder}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    POSTGRES_DB: ${POSTGRES_DB:-builder}
+    POSTGRES_HOST: db
+    SANDBOXD_URL: http://sandboxd:9000
+    SANDBOXD_TOKEN: ${SANDBOXD_TOKEN:?set SANDBOXD_TOKEN in .env}
+  networks: [backend]
+
 services:
-  db:
+  api:
+    <<: *app
+    command: uvicorn api:app --host 0.0.0.0 --port 7777
+    ports:
+      - "127.0.0.1:7777:7777"
+    depends_on:
+      db:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:7777/health')"]
