@@ -5,9 +5,10 @@ import { send } from "./icons";
 interface Props {
   placeholder: string;
   onSend: (text: string) => Promise<void>;
+  onError: (error: Error) => void;
 }
 
-export function Composer({ placeholder, onSend }: Props) {
+export function Composer({ placeholder, onSend, onError }: Props) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
 
@@ -18,6 +19,8 @@ export function Composer({ placeholder, onSend }: Props) {
     try {
       await onSend(text.trim());
       setText("");
+    } catch (error) {
+      onError(error as Error);
     } finally {
       setSending(false);
     }

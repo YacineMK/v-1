@@ -20,7 +20,7 @@ export function Site({ channel, onError }: { channel: Channel; onError: (error: 
   return (
     <section className="talk">
       <Chat messages={messages} />
-      <Composer placeholder="Ask for a change" onSend={send} />
+      <Composer placeholder="Ask for a change" onSend={send} onError={onError} />
     </section>
   );
 }
