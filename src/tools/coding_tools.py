@@ -13,7 +13,6 @@ from typing import Optional, List
 
 from agno.tools import Toolkit
 from e2b_code_interpreter import Sandbox
-from tmp import page
 
 
 # ── Constants ────────────────────────────────────────────────────────────────
@@ -275,128 +274,6 @@ def install_shadcn_component(components: List[str]) -> str:
     })
 
 
-# ── Page & Component Creation ──────────────────────────────────────────────────
-
-def create_page(name: str, path: Optional[str] = None) -> str:
-    """
-    Create a new page using the page template.
-    
-    Args:
-        name: Page name (e.g., "Dashboard")
-        path: URL path (e.g., "/dashboard"). Defaults to lowercase name.
-    """
-    url_path = (path or f"/{name.lower()}").strip()
-    kebab_name = _pascal_to_kebab(name)
-    
-    # Write page file
-    content = page.format(name=name, key=kebab_name, path=url_path)
-    _write(f"src/pages/{name}.tsx", content)
-    
-    # Register in routes (if routes.tsx exists)
-    routes_file = _read("src/routes.tsx")
-    if routes_file:
-        import_line = f'const {name}Page = lazy(() => import("@/pages/{name}"));'
-        route_line  = f'      {{ path: "{url_path}", element: <{name}Page /> }},'
-        
-        if import_line not in routes_file:
-            routes_file = routes_file.replace(
-                "</head>", 
-                f"{import_line}\n</head>"
-            )
-        if route_line not in routes_file:
-            routes_file = routes_file.replace(
-                '{ path: "*",',
-                f"{route_line}\n      " + '{ path: "*",'
-            )
-        _write("src/routes.tsx", routes_file)
-    
-    return _ok({"page": name, "file": f"src/pages/{name}.tsx", "route": url_path})
-
-
-# Planner Blueprint Processing
-
-def apply_planner_blueprint(blueprint_json_str: str) -> str:
-    """Create pages + routes from a planner blueprint."""
-    try:
-        data = json.loads(blueprint_json_str)
-    except Exception as e:
-        return _err(f"Invalid JSON: {e}")
-
-    bp    = data.get("product_blueprint") or data.get("planner_blueprint") or data
-    pages = bp.get("pages", [])
-    if not pages:
-        return _err("No pages[] found — check blueprint shape")
-
-    created = []
-    for spec in pages:
-        raw_name = spec.get("name", "")
-        name     = raw_name.replace(" ", "").replace("-", "")
-        path     = spec.get("path", f"/{name.lower()}")
-        if name:
-            result = json.loads(create_page(name, path))
-            created.append({"name": name, "path": path,
-                             "success": result.get("success"),
-                             "message": result.get("message", "")})
-
-    return _ok({"pages_created": created})
-
-
-# ── Feature Scaffolding ────────────────────────────────────────────────────────
-
-def scaffold_feature(
-    domain: str,
-    pages: Optional[List[str]] = None,
-    shadcn_components: Optional[List[str]] = None,
-    packages: Optional[List[str]] = None,
-) -> str:
-    """Scaffold a full feature: types, service, store, hooks, pages."""
-    Pascal = domain[0].upper() + domain[1:]
-
-    if packages:           install_packages(packages)
-    if shadcn_components:  install_shadcn_component(shadcn_components)
-
-    # Create feature directories
-    for d in [
-        "src/types", "src/services", "src/store",
-        "src/hooks", f"src/components/{domain}",
-    ]:
-        _SandboxManager.get().commands.run(f"mkdir -p {WORK_DIR}/{d}", timeout=10)
-
-    # types/{domain}.ts
-    if not _read(f"src/types/{domain}.ts"):
-        _write(
-            f"src/types/{domain}.ts",
-            f"export interface {Pascal} {{\n  id: number;\n}}\n\n"
-            f"export interface {Pascal}Filters {{\n  limit?: number;\n  category?: string;\n}}\n",
-        )
-
-    # services/{domain}Service.ts
-    if not _read(f"src/services/{domain}Service.ts"):
-        _write(
-            f"src/services/{domain}Service.ts",
-            f'import {{ {Pascal} }} from "@/types/{domain}";\n\n'
-            f"export async function get{Pascal}List(): Promise<{Pascal}[]> {{\n"
-            f"  return [];\n}}\n",
-        )
-
-    # store/{domain}Store.ts
-    if not _read(f"src/store/{domain}Store.ts"):
-        _write(
-            f"src/store/{domain}Store.ts",
-            f'import {{ create }} from "zustand";\n\n'
-            f"interface {Pascal}Store {{\n  items: unknown[];\n}}\n\n"
-            f"export const use{Pascal}Store = create<{Pascal}Store>()(() => ({{ items: [] }}));\n",
-        )
-
-    if pages:
-        for p in pages:
-            create_page(p)
-
-    return _ok({"feature": domain, "Pascal": Pascal})
-
-
-
-
 # ── Toolkit Registration ───────────────────────────────────────────────────────
 
 class CodingTools(Toolkit):
@@ -413,9 +290,3 @@ class CodingTools(Toolkit):
         # Packages
         self.register(install_packages)
         self.register(install_shadcn_component)
-        # Page & Component Creation
-        self.register(create_page)
-        # Planner blueprint
-        self.register(apply_planner_blueprint)
-        # Feature scaffolding
-        self.register(scaffold_feature)
