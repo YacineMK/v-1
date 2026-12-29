@@ -1,7 +1,7 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from utils.settings import config
-from .models.models import Base
+from infra.db.models import Base
 from typing import Optional
 
 

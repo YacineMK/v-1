@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Depends
 from sqlalchemy.orm import Session
 from infra.db.postgres import get_db
-from infra.db.models.models import Chat, Message, ChatCreate, ChatResponse, MessageCreate, MessageResponse
+from infra.db.models import Chat, Message, ChatCreate, ChatResponse, MessageCreate, MessageResponse
 from infra.cache.redis import redis_bus
 from agents.orchestrator import agent as orchestrator_agent
 import logging

@@ -4,7 +4,7 @@ from utils.settings import config
 from infra.cache.redis import redis_bus
 from infra.db.postgres import db, get_db
 from workflow import product_workflow
-from infra.db.models.models import Message
+from infra.db.models import Message
 
 if not config.GOOGLE_API_KEY:
     raise RuntimeError("Missing GOOGLE_API_KEY")
