@@ -10,7 +10,7 @@
 ![Postgres 16](https://img.shields.io/badge/Postgres-16-4169E1?logo=postgresql&logoColor=white)
 ![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
-[Quick start](#quick-start) · [Build a site](#build-a-site) · [API](#api) · [Settings](#settings)
+[Quick start](#quick-start) · [Build a site](#build-a-site-with-the-api) · [API](#api) · [Settings](#settings)
 
 <img src="docs/site.gif" alt="A manga shop built by the agents: home page, products and the Arabic version" width="850">
 
@@ -21,7 +21,8 @@
 AI agents plan the site, design it, write the code and fix the build. You get a live preview link and the source
 code, and you keep chatting to change it.
 
-- **Chat over HTTP:** every message and reply is saved in Postgres.
+- **Web app or API:** use the app in your browser, or connect your own over HTTP.
+- **Saved chats:** every message and reply is saved in Postgres.
 - **One sandbox per channel:** each site is built in its own container, away from your database.
 - **Live preview:** open the site in the browser while it changes.
 - **Your code:** download the source as a zip at any time.
@@ -37,12 +38,18 @@ cp .env.example .env    # then fill in the 4 required values
 docker compose up -d --build
 ```
 
-The first start is slow, because it downloads the sandbox image. Then open http://localhost:7777/docs to try every
-endpoint in the browser:
+The first start is slow, because it downloads the sandbox image. Then open http://localhost:7778 and say what you
+want to build:
+
+<img src="docs/web.png" alt="The web app: your sites on the left, the chat in the middle and the live preview on the right" width="850">
+
+<sub>The web app. The shop in this picture is a sample page.</sub>
+
+You can also try every endpoint of the API at http://localhost:7777/docs:
 
 <img src="docs/api.png" alt="Interactive API docs listing every endpoint" width="850">
 
-## Build a site
+## Build a site with the API
 
 <img src="docs/build.gif" alt="Animation: a chat message goes to the planner, designer, developer and QA, and the shop takes shape" width="850">
 
@@ -75,7 +82,8 @@ curl $API/channels/1/download -H "$AUTH" -o site.zip
 
 ```mermaid
 flowchart LR
-    app([Your app]) -->|messages| api[API]
+    web([Web app]) --> api[API]
+    app([Your app]) --> api
     api <--> db[(Postgres)]
     db <-->|jobs and replies| worker[Worker]
     worker --> agents[AI agents]
@@ -118,12 +126,17 @@ Every `/v1` endpoint needs the header `Authorization: Bearer <API_KEY>`.
 
 Set these in `.env`. Create each secret with `openssl rand -hex 32`.
 
+The web app has no login: its server adds the `API_KEY` for you, so everyone who can open it can use it. It listens on
+your own computer only.
+
 | Name | Required | Meaning |
 |---|---|---|
 | `GOOGLE_API_KEY` | yes | Gemini key for the agents |
 | `API_KEY` | yes | Key your clients send to this API |
 | `SANDBOXD_TOKEN` | yes | Internal key between the app and sandboxd |
 | `POSTGRES_PASSWORD` | yes | Database password |
+| `WEB_PORT` | no | Port of the web app, `7778` by default |
+| `WEB_DOMAIN` | no | Domain of the web app, `localhost` by default |
 | `PREVIEW_PORT` | no | Port of the preview links, `8080` by default |
 | `PREVIEW_DOMAIN` | no | Domain of the preview links, `localhost` by default |
 | `SANDBOXD_DATA_DIR` | no | Where site files are stored, `/var/lib/sandboxd` by default |
@@ -148,6 +161,15 @@ Needs [uv](https://docs.astral.sh/uv/). The tests need no Docker and no API key,
 uv run pytest
 ```
 
+The web app needs Node 24. It reads `API_KEY` from `.env` and talks to the API on port 7777.
+
+```bash
+cd web
+npm install
+npm run dev
+npm test
+```
+
 ```
 src/
   api.py            starts the API
@@ -158,7 +180,8 @@ src/
   tools/            what the agents can do
   infra/            Postgres and sandboxd
   server/           endpoints and API key check
+web/                the web app: React, TypeScript, Tailwind, Glisse
 ```
 
-Built with [sandboxd](https://github.com/tastyeffectco/sandboxd), [Agno](https://github.com/agno-agi/agno),
+Built with [Glisse](https://glisse.kelvinzhang.ca), [sandboxd](https://github.com/tastyeffectco/sandboxd), [Agno](https://github.com/agno-agi/agno),
 [FastAPI](https://fastapi.tiangolo.com) and [Postgres](https://www.postgresql.org).
