@@ -16,6 +16,4 @@ agent = Agent(
     tools=[get_image_url],
     instructions=system,
     markdown=False,
-    debug_mode=True,
-    add_history_to_context=True
 )

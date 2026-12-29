@@ -69,7 +69,6 @@ def route_pipeline(step_input: StepInput) -> List[Step]:
 
 product_workflow = Workflow(
     name="Product Creation Pipeline",
-    debug_mode=True,
     steps=[
         Step(
             name="orchestrator",

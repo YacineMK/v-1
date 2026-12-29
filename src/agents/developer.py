@@ -17,6 +17,4 @@ agent = Agent(
     tools=[CodingTools()],
     instructions=system,
     markdown=False,
-    debug_mode=True,
-    add_history_to_context=True,
 )
