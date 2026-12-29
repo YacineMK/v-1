@@ -58,7 +58,7 @@ class Sandbox:
             output += f"\nTimed out after {timeout} seconds"
         return {"success": result["exit_code"] == 0, "output": output}
 
-    def list(self, path: str) -> list[str] | None:
+    def list_files(self, path: str) -> list[str] | None:
         response = http.get(f"/v1/sandboxes/{self.id}/files", params={"path": path})
         if response.status_code == 404:
             return None

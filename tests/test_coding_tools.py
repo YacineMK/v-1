@@ -16,7 +16,7 @@ class FakeSandbox:
     def write(self, path, content):
         self.files[path] = content
 
-    def list(self, path):
+    def list_files(self, path):
         return list(self.files) if path in (".", "") else None
 
     def run(self, command, timeout):

@@ -37,7 +37,7 @@ class CodingTools(Toolkit):
         content = self.sandbox.read(path) if path.strip("./") else None
         if content is not None:
             return content
-        files = self.sandbox.list(path)
+        files = self.sandbox.list_files(path)
         return f"Not found: {path}" if files is None else "\n".join(files)
 
     def write_file(self, path: str, content: str) -> str:
