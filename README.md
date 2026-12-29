@@ -10,7 +10,7 @@
 ![Postgres 16](https://img.shields.io/badge/Postgres-16-4169E1?logo=postgresql&logoColor=white)
 ![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
-[Quick start](#quick-start) · [Build a site](#build-a-site) · [API](#api) · [Settings](#settings)
+[Quick start](#quick-start) · [Build a site](#build-a-site-with-the-api) · [API](#api) · [Settings](#settings)
 
 <img src="docs/site.gif" alt="A manga shop built by the agents: home page, products and the Arabic version" width="850">
 
@@ -21,7 +21,8 @@
 AI agents plan the site, design it, write the code and fix the build. You get a live preview link and the source
 code, and you keep chatting to change it.
 
-- **Chat over HTTP:** every message and reply is saved in Postgres.
+- **Web app or API:** use the app in your browser, or connect your own over HTTP.
+- **Saved chats:** every message and reply is saved in Postgres.
 - **One sandbox per channel:** each site is built in its own container, away from your database.
 - **Live preview:** open the site in the browser while it changes.
 - **Your code:** download the source as a zip at any time.
@@ -48,7 +49,7 @@ You can also try every endpoint of the API at http://localhost:7777/docs:
 
 <img src="docs/api.png" alt="Interactive API docs listing every endpoint" width="850">
 
-## Build a site
+## Build a site with the API
 
 <img src="docs/build.gif" alt="Animation: a chat message goes to the planner, designer, developer and QA, and the shop takes shape" width="850">
 
@@ -81,7 +82,8 @@ curl $API/channels/1/download -H "$AUTH" -o site.zip
 
 ```mermaid
 flowchart LR
-    app([Your app]) -->|messages| api[API]
+    web([Web app]) --> api[API]
+    app([Your app]) --> api
     api <--> db[(Postgres)]
     db <-->|jobs and replies| worker[Worker]
     worker --> agents[AI agents]
