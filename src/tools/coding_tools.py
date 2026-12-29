@@ -52,44 +52,6 @@ def _pascal_to_kebab(name: str) -> str:
     return re.sub(r"([a-z0-9])([A-Z])", r"\1-\2", s1).lower()
 
 
-def _fix_tailwind_v4_apply(css: str) -> str:
-    """
-    Fix Tailwind v4 @apply issues in @layer base.
-    
-    In Tailwind v4, @apply inside @layer base cannot reference CSS-variable-based utilities.
-    Convert @apply border-border → border-color: var(--border);
-    Convert @apply text-foreground → color: var(--foreground);
-    etc.
-    """
-    # Map of common @apply utilities to raw CSS variable equivalents
-    apply_map = {
-        r"@apply\s+border-border\b": "border-color: var(--border);",
-        r"@apply\s+text-foreground\b": "color: var(--foreground);",
-        r"@apply\s+bg-background\b": "background-color: var(--background);",
-        r"@apply\s+outline-ring/50\b": "outline-color: color-mix(in oklch, var(--ring) 50%, transparent);",
-    }
-    
-    # Replace @apply patterns with raw CSS
-    result = css
-    for pattern, replacement in apply_map.items():
-        result = re.sub(pattern, replacement, result)
-    
-    # Fix @theme prefix: --color-* instead of --*
-    # Only in @theme inline { ... } blocks
-    theme_pattern = r"@theme\s+inline\s*\{([^}]+)\}"
-    
-    def fix_theme_block(match):
-        theme_block = match.group(1)
-        # Replace --border: with --color-border:, --ring: with --color-ring:, etc.
-        fixed = re.sub(r"--(?!color-)(border|ring|background|foreground|primary|secondary):", 
-                       lambda m: f"--color-{m.group(1)}:", theme_block)
-        return f"@theme inline {{{fixed}}}"
-    
-    result = re.sub(theme_pattern, fix_theme_block, result, flags=re.DOTALL)
-    
-    return result
-
-
 # ── Sandbox singleton ─────────────────────────────────────────────────────────
 
 class _SandboxManager:
@@ -351,85 +313,6 @@ def create_page(name: str, path: Optional[str] = None) -> str:
     return _ok({"page": name, "file": f"src/pages/{name}.tsx", "route": url_path})
 
 
-def apply_globals_css(manifest_json_str: str) -> str:
-    """Apply globals CSS from a designer manifest, preserving @theme inline syntax and fixing @apply issues."""
-    try:
-        manifest = json.loads(manifest_json_str)
-    except Exception as e:
-        return _err(f"Invalid JSON: {e}")
-
-    cfg         = manifest.get("config_files", {})
-    globals_css = cfg.get("globals_css", "")
-    if not globals_css:
-        return _err("config_files.globals_css missing")
-
-    placeholders = re.findall(r"\[([A-Z_]+(?:\s+[A-Z_]+)*)\]", globals_css)
-    if placeholders:
-        return _err(f"Unresolved placeholders: {placeholders}")
-
-    overrides = cfg.get("component_overrides_css", "")
-    full_css = globals_css.rstrip()
-    
-    # Fix Tailwind v4 @apply issues BEFORE writing
-    full_css = _fix_tailwind_v4_apply(full_css)
-    
-    # Preserve @theme inline { ... } syntax for Tailwind v4
-    # DO NOT convert @theme inline { to @theme {
-    if "@theme inline" in full_css:
-        # Good - @theme inline syntax is already present
-        pass
-    elif "@theme {" in full_css and "@theme inline" not in full_css:
-        # If someone incorrectly removed "inline", add it back
-        full_css = full_css.replace("@theme {", "@theme inline {")
-    
-    if overrides and "@layer components" not in full_css:
-        full_css += "\n\n" + overrides
-
-    _write("src/index.css", full_css)
-
-    # Inject Google Fonts
-    google_imports = manifest.get("design_system", {}).get("typography", {}).get("google_imports", [])
-    fonts_injected = 0
-    html = _read("index.html")
-    if google_imports and html and "fonts.googleapis.com" not in html:
-        preconnect = (
-            '    <link rel="preconnect" href="https://fonts.googleapis.com" />\n'
-            '    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />\n'
-        )
-        links = "\n".join(f'    <link href="{u}" rel="stylesheet" />' for u in google_imports)
-        _write("index.html", html.replace("</head>", f"{preconnect}{links}\n  </head>"))
-        fonts_injected = len(google_imports)
-
-    return _ok({"css": "src/index.css", "fonts_injected": fonts_injected})
-
-
-def extract_component_manifest(manifest_json_str: str) -> str:
-    """Extract shadcn component lists from a designer manifest."""
-    try:
-        manifest = json.loads(manifest_json_str)
-    except Exception as e:
-        return _err(f"Invalid JSON: {e}")
-
-    shadcn_set: set = set()
-
-    for entry in manifest.get("component_manifest", []):
-        src = entry.get("source", "")
-        if src == "shadcn":
-            for p in entry.get("primitives", []):
-                shadcn_set.add(_pascal_to_kebab(p))
-
-    for layout in manifest.get("page_layouts", []):
-        for sec in layout.get("sections", []):
-            if sec.get("source") == "shadcn":
-                for comp in sec.get("shadcn_components", []):
-                    shadcn_set.add(_pascal_to_kebab(comp))
-
-    return _ok({
-        "shadcn_primitives": sorted(shadcn_set),
-        "shadcn_count": len(shadcn_set),
-    })
-
-
 # Planner Blueprint Processing
 
 def apply_planner_blueprint(blueprint_json_str: str) -> str:
@@ -532,9 +415,6 @@ class CodingTools(Toolkit):
         self.register(install_shadcn_component)
         # Page & Component Creation
         self.register(create_page)
-        # Designer manifest
-        self.register(apply_globals_css)
-        self.register(extract_component_manifest)
         # Planner blueprint
         self.register(apply_planner_blueprint)
         # Feature scaffolding
