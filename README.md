@@ -126,12 +126,17 @@ Every `/v1` endpoint needs the header `Authorization: Bearer <API_KEY>`.
 
 Set these in `.env`. Create each secret with `openssl rand -hex 32`.
 
+The web app has no login: its server adds the `API_KEY` for you, so everyone who can open it can use it. It listens on
+your own computer only.
+
 | Name | Required | Meaning |
 |---|---|---|
 | `GOOGLE_API_KEY` | yes | Gemini key for the agents |
 | `API_KEY` | yes | Key your clients send to this API |
 | `SANDBOXD_TOKEN` | yes | Internal key between the app and sandboxd |
 | `POSTGRES_PASSWORD` | yes | Database password |
+| `WEB_PORT` | no | Port of the web app, `7778` by default |
+| `WEB_DOMAIN` | no | Domain of the web app, `localhost` by default |
 | `PREVIEW_PORT` | no | Port of the preview links, `8080` by default |
 | `PREVIEW_DOMAIN` | no | Domain of the preview links, `localhost` by default |
 | `SANDBOXD_DATA_DIR` | no | Where site files are stored, `/var/lib/sandboxd` by default |
