@@ -7,8 +7,9 @@ from sqlalchemy.orm import Session
 from infra.db.models import Chat, ChatCreate, ChatResponse, Message, MessageCreate, MessageResponse
 from infra.db.postgres import get_db
 from infra.sandbox import Sandbox
+from server.auth import require_api_key
 
-router = APIRouter(prefix="/v1")
+router = APIRouter(prefix="/v1", dependencies=[Depends(require_api_key)])
 
 
 def get_chat(channel_id: int, db: Session = Depends(get_db)) -> Chat:
