@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -76,3 +76,13 @@ def get_message(message_id: int, db: Session = Depends(get_db)):
 @router.get("/channels/{channel_id}/preview")
 def get_preview(sandbox: Sandbox = Depends(get_sandbox)):
     return sandbox.preview()
+
+
+@router.get("/channels/{channel_id}/download")
+def download_site(channel_id: int, sandbox: Sandbox = Depends(get_sandbox)):
+    """The source code of the site as a zip."""
+    return Response(
+        sandbox.export(),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="site-{channel_id}.zip"'},
+    )
