@@ -12,7 +12,9 @@
 
 [Quick start](#quick-start) · [Build a site](#build-a-site) · [API](#api) · [Settings](#settings) · [Go online](#before-you-put-it-online)
 
-<img src="docs/demo.gif" alt="Terminal: creating a channel, sending a message and reading the saved chat" width="850">
+<img src="docs/site.gif" alt="A manga shop built by the agents: home page, products and the Arabic version" width="850">
+
+<sub>A manga shop built by the agents, in English and Arabic. Recorded in March 2026 with an earlier version.</sub>
 
 </div>
 
@@ -41,6 +43,8 @@ endpoint in the browser:
 <img src="docs/api.png" alt="Interactive API docs listing every endpoint" width="850">
 
 ## Build a site
+
+<img src="docs/demo.gif" alt="Terminal: creating a channel, sending a message and reading the saved chat" width="850">
 
 ```bash
 API=http://localhost:7777/v1
