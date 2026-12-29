@@ -10,7 +10,7 @@
 ![Postgres 16](https://img.shields.io/badge/Postgres-16-4169E1?logo=postgresql&logoColor=white)
 ![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
-[Quick start](#quick-start) · [Build a site](#build-a-site) · [API](#api) · [Settings](#settings) · [Go online](#before-you-put-it-online)
+[Quick start](#quick-start) · [Build a site](#build-a-site) · [API](#api) · [Settings](#settings)
 
 <img src="docs/site.gif" alt="A manga shop built by the agents: home page, products and the Arabic version" width="850">
 
@@ -125,17 +125,6 @@ Set these in `.env`. Create each secret with `openssl rand -hex 32`.
 | `PREVIEW_PORT` | no | Port of the preview links, `8080` by default |
 | `PREVIEW_DOMAIN` | no | Domain of the preview links, `localhost` by default |
 | `SANDBOXD_DATA_DIR` | no | Where site files are stored, `/var/lib/sandboxd` by default |
-
-## Before you put it online
-
-> [!WARNING]
-> `sandboxd` and `traefik` use the Docker socket, which gives them full control of the machine. Run this on a
-> server of its own.
-
-- Everyone with the API key sees every channel. Add users first if you have more than one customer.
-- The ports listen on localhost only. Put a reverse proxy with HTTPS in front.
-- Run one worker. When a second one starts, it marks the build of the first one as failed.
-- There are no database migrations. Changing a table means updating existing databases by hand.
 
 <details>
 <summary><b>Something does not work?</b></summary>
