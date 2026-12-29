@@ -23,14 +23,6 @@ body,
   height: 100%;
 }
 
-.backdrop {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 .center {
   position: relative;
   min-height: 100%;
