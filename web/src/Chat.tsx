@@ -18,12 +18,16 @@ export function Chat({ messages, onRetry }: Props) {
   useEffect(() => end.current?.scrollIntoView({ block: "nearest" }), [messages.length, status]);
 
   return (
-    <ol className="chat" aria-label="Messages" aria-live="polite">
+    <ol className="flex flex-1 flex-col gap-2.5 overflow-y-auto p-1" aria-label="Messages" aria-live="polite">
       {messages.map((message) => (
-        <li key={message.id} className={message.is_system ? "bubble" : "bubble mine"} dir="auto">
+        <li
+          key={message.id}
+          className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 wrap-anywhere whitespace-pre-wrap ${message.is_system ? "self-start bg-white/90" : "self-end bg-(--lg-fill) text-white"}`}
+          dir="auto"
+        >
           {message.message.split(/(https?:\/\/\S+)/).map((part, index) =>
             index % 2 ? (
-              <a key={index} href={part} target="_blank" rel="noreferrer">
+              <a key={index} href={part} target="_blank" rel="noreferrer" className="underline">
                 {part}
               </a>
             ) : (
@@ -40,7 +44,7 @@ export function Chat({ messages, onRetry }: Props) {
         </li>
       )}
       {status && (
-        <li className="status">
+        <li className="flex items-center gap-2 self-start rounded-2xl bg-white/90 px-3.5 py-1.5">
           <Spinner size="sm" />
           {status === "pending" ? "Waiting for the agents" : "The agents are working"}
         </li>

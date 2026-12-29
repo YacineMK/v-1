@@ -50,36 +50,6 @@ h1 {
   min-height: 0;
 }
 
-.chat {
-  flex: 1;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 4px;
-  list-style: none;
-}
-
-.bubble {
-  max-width: 85%;
-  align-self: flex-start;
-  padding: 10px 14px;
-  border-radius: 18px;
-  background: rgb(255 255 255 / 0.9);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.mine {
-  align-self: flex-end;
-  background: var(--lg-fill);
-  color: #fff;
-}
-
-a {
-  color: inherit;
-}
-
 .composer {
   border-radius: 24px;
   padding: 8px;
@@ -107,16 +77,6 @@ textarea {
 
 textarea::placeholder {
   color: #2f3238;
-}
-
-.status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  align-self: flex-start;
-  padding: 6px 14px;
-  border-radius: 18px;
-  background: rgb(255 255 255 / 0.9);
 }
 
 .new {
