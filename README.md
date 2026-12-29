@@ -12,10 +12,6 @@
 
 [Quick start](#quick-start) · [Build a site](#build-a-site-with-the-api) · [API](#api) · [Settings](#settings)
 
-<img src="docs/site.gif" alt="A manga shop built by the agents: home page, products and the Arabic version" width="850">
-
-<sub>A manga shop built by the agents, in English and Arabic. Recorded in March 2026 with an earlier version.</sub>
-
 </div>
 
 AI agents plan the site, design it, write the code and fix the build. You get a live preview link and the source
@@ -42,10 +38,6 @@ The first start is slow, because it downloads the sandbox image. Then open http:
 want to build. You can also try every endpoint of the API at http://localhost:7777/docs.
 
 ## Build a site with the API
-
-<img src="docs/build.gif" alt="Animation: a chat message goes to the planner, designer, developer and QA, and the shop takes shape" width="850">
-
-<sub>How a build runs. Shortened: a real build takes longer.</sub>
 
 ```bash
 API=http://localhost:7777/v1
