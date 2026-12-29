@@ -2,7 +2,7 @@ from agno.agent import Agent
 from agno.models.google import Gemini
 from utils.settings import config
 from config.prompts.designer import system
-from tools.lorem_flickr import get_image_url
+from tools.images import get_image_url
 
 agent = Agent(
     name="Sr Ui/Ux Designer Agent",
