@@ -58,10 +58,10 @@ class Sandbox:
         """Run a shell command in the project root."""
         cmd = ["timeout", str(timeout), "bash", "-lc", f"cd ~/workspace/app && {command}"]
         result = request("POST", f"/sandbox/{self.id}/exec", json={"cmd": cmd}, timeout=timeout + 30).json()
-        return {
-            "success": result["exit_code"] == 0,
-            "output": (result["stdout"] + "\n" + result["stderr"]).strip(),
-        }
+        output = (result["stdout"] + "\n" + result["stderr"]).strip()
+        if result["exit_code"] == 124:
+            output += f"\nTimed out after {timeout} seconds"
+        return {"success": result["exit_code"] == 0, "output": output}
 
     def list(self, path: str) -> list[str] | None:
         response = http.get(f"/v1/sandboxes/{self.id}/files", params={"path": path})
