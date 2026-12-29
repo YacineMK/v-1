@@ -9,6 +9,7 @@ dependencies = [
     "e2b-code-interpreter>=2.6.0",
     "fastapi>=0.162.5",
     "google-genai>=1.68.0",
+    "httpx>=0.28.1",
     "loguru>=0.8.0",
     "psycopg2-binary>=2.9.11",
     "redis>=8.1.0",
