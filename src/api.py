@@ -1,7 +1,8 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from loguru import logger
-from infra.db.postgres import db
+from infra.db.models import Base
+from infra.db.postgres import engine
 from infra.cache.redis import redis_bus
 from server.endpoints import router
 import uvicorn
@@ -11,7 +12,7 @@ import uvicorn
 async def lifespan(app: FastAPI):
     redis_bus.connect()
     redis_bus.client.ping()
-    db.engine.connect()
+    Base.metadata.create_all(engine)
     logger.info("Redis connected")
     logger.info("PostgreSQL connected")
     yield

@@ -2,7 +2,7 @@ import asyncio
 import json
 from utils.settings import config
 from infra.cache.redis import redis_bus
-from infra.db.postgres import db, get_db
+from infra.db.postgres import SessionLocal
 from workflow import product_workflow
 from infra.db.models import Message
 
@@ -26,7 +26,7 @@ async def process_and_save(data: dict):
         print(f"[WORKER] Workflow completed for channel {channel_id}")
         print(f"[WORKER] Response: {workflow_response}")
 
-        session = db.get_session()
+        session = SessionLocal()
         try:
             response_content = workflow_response.content if hasattr(workflow_response, 'content') else str(workflow_response)
             
@@ -64,11 +64,7 @@ def main():
         while True:
             pass
     except KeyboardInterrupt:
-        print("[SHUTDOWN] Closing DB connections...")
-        try:
-            asyncio.run(db.close())
-        except Exception:
-            pass
+        print("[SHUTDOWN]")
 
 
 if __name__ == "__main__":
