@@ -32,7 +32,7 @@ export function Site({ channel, onError }: { channel: Channel; onError: (error: 
         <Chat messages={messages} onRetry={(text) => send(text).catch(onError)} />
         <Composer placeholder="Ask for a change" onSend={send} onError={onError} />
       </section>
-      <LivePreview channelId={channel.id} building={building} />
+      <LivePreview channel={channel} building={building} />
     </div>
   );
 }

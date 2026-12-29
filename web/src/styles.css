@@ -140,7 +140,15 @@ textarea::placeholder {
   padding: 16px;
 }
 
+.show {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
 .preview {
+  flex: 1;
   display: grid;
   place-items: center;
   overflow: hidden;
