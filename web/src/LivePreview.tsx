@@ -1,9 +1,15 @@
 import { Toolbar, ToolbarTitle } from "glisse";
 import { useEffect, useState } from "react";
 import { api, type Channel, type Preview } from "./api";
-import { external, reload } from "./icons";
+import { download, external, reload } from "./icons";
 
-export function LivePreview({ channel, building }: { channel: Channel; building: boolean }) {
+interface Props {
+  channel: Channel;
+  building: boolean;
+  onError: (error: Error) => void;
+}
+
+export function LivePreview({ channel, building, onError }: Props) {
   const [preview, setPreview] = useState<Preview | null>(null);
 
   const [version, setVersion] = useState(0);
@@ -11,6 +17,18 @@ export function LivePreview({ channel, building }: { channel: Channel; building:
   useEffect(() => {
     api.preview(channel.id).then(setPreview, () => setPreview(null));
   }, [channel.id, building]);
+
+  async function save() {
+    try {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(await api.download(channel.id));
+      link.download = `site-${channel.id}.zip`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    } catch (error) {
+      onError(error as Error);
+    }
+  }
 
   return (
     <section className="show" aria-label="Preview">
@@ -21,6 +39,7 @@ export function LivePreview({ channel, building }: { channel: Channel; building:
           "spacer",
           [
             { label: "Reload", icon: reload, onSelect: () => setVersion(version + 1), disabled: !preview },
+            { label: "Download the code", icon: download, onSelect: save, disabled: !preview },
             { label: "Open in a new tab", icon: external, href: preview?.url, target: "_blank", disabled: !preview },
           ],
         ]}
