@@ -12,6 +12,14 @@ export function Site({ channel, onError }: { channel: Channel; onError: (error: 
     load();
   }, [load]);
 
+  const building = messages.some(({ status }) => status === "pending" || status === "in_progress");
+
+  useEffect(() => {
+    if (!building) return;
+    const timer = setInterval(load, 2000);
+    return () => clearInterval(timer);
+  }, [building, load]);
+
   async function send(text: string) {
     await api.sendMessage(channel.id, text);
     await load();
