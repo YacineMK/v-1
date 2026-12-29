@@ -44,10 +44,17 @@ export function App() {
     setOpenId(channel.id);
   }
 
+  function remove(id: number) {
+    api
+      .deleteChannel(id)
+      .then(() => setChannels(channels!.filter((channel) => channel.id !== id)))
+      .catch(onError);
+  }
+
   const channel = channels.find(({ id }) => id === openId);
   return (
     <SidebarProvider className="builder">
-      <Sites channels={channels.toReversed()} openId={openId} onOpen={setOpenId} onNew={() => setOpenId(null)} />
+      <Sites channels={channels.toReversed()} openId={openId} onOpen={setOpenId} onNew={() => setOpenId(null)} onDelete={remove} />
       <SidebarInset>
         {channel ? (
           <Site key={channel.id} channel={channel} onError={onError} />
