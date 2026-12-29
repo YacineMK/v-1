@@ -161,6 +161,15 @@ Needs [uv](https://docs.astral.sh/uv/). The tests need no Docker and no API key,
 uv run pytest
 ```
 
+The web app needs Node 24. It reads `API_KEY` from `.env` and talks to the API on port 7777.
+
+```bash
+cd web
+npm install
+npm run dev
+npm test
+```
+
 ```
 src/
   api.py            starts the API
@@ -171,7 +180,8 @@ src/
   tools/            what the agents can do
   infra/            Postgres and sandboxd
   server/           endpoints and API key check
+web/                the web app: React, TypeScript, Tailwind, Glisse
 ```
 
-Built with [sandboxd](https://github.com/tastyeffectco/sandboxd), [Agno](https://github.com/agno-agi/agno),
+Built with [Glisse](https://glisse.kelvinzhang.ca), [sandboxd](https://github.com/tastyeffectco/sandboxd), [Agno](https://github.com/agno-agi/agno),
 [FastAPI](https://fastapi.tiangolo.com) and [Postgres](https://www.postgresql.org).
