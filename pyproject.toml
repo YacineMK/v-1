@@ -1,19 +1,14 @@
 [project]
 name = "website-builder-module"
 version = "0.1.0"
-description = "Add your description here"
+description = "API that builds websites with AI agents"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "agno>=2.5.10",
-    "anthropic>=0.86.0",
-    "ddgs>=9.11.4",
     "e2b-code-interpreter>=2.6.0",
     "google-genai>=1.68.0",
-    "psycopg-binary>=3.3.3",
     "psycopg2-binary>=2.9.11",
     "python-dotenv>=1.2.2",
-    "scrapegraph-py>=1.46.0",
     "sqlalchemy>=2.0.48",
-    "tortoise-orm[fastapi]>=1.1.7",
 ]
