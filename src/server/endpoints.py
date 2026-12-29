@@ -50,3 +50,17 @@ def send_message(request: MessageCreate, db: Session = Depends(get_db)):
     db.add(message)
     db.commit()
     return message
+
+
+@router.get("/channels/{channel_id}/messages", response_model=list[MessageResponse])
+def list_messages(chat: Chat = Depends(get_chat), db: Session = Depends(get_db)):
+    return db.scalars(select(Message).where(Message.channel_id == chat.id).order_by(Message.id)).all()
+
+
+@router.get("/messages/{message_id}", response_model=MessageResponse)
+def get_message(message_id: int, db: Session = Depends(get_db)):
+    message = db.get(Message, message_id)
+    if message is None:
+        raise HTTPException(status_code=404, detail="Message not found")
+    get_chat(message.channel_id, db)
+    return message
