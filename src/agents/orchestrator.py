@@ -28,7 +28,7 @@ class Route(BaseModel):
     status: Literal["ready", "need_info", "blocked"]
     mode: Literal["create_project", "modify_project"] | None = None
     project_spec: ProjectSpec | None = None
-    agents: list[Literal["planner", "designer", "coder"]] = []
+    agents: list[Literal["planner", "designer"]] = []
     questions: list[Question] = []
     message: str | None = None
 

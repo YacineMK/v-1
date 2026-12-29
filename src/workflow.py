@@ -30,7 +30,7 @@ def run(session: Session, chat: Chat, conversation: str) -> tuple[str, str]:
         return "completed", route.message or "This request cannot be processed."
 
     first_build = chat.sandbox_id is None
-    steps = ["planner", "designer", "coder"] if first_build or route.mode == "create_project" else route.agents
+    steps = ["planner", "designer"] if first_build or route.mode == "create_project" else route.agents
     brief = f"<request>\n{route.model_dump_json(exclude_none=True)}\n</request>\n\n<conversation>\n{conversation}\n</conversation>"
 
     # Commit after each step, so a failed build keeps the work already paid for.
