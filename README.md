@@ -1,115 +1,65 @@
-# Website Builder Module API
+# Website Builder
 
-AI-powered website builder API that automatically creates, designs, develops, tests, and deploys web projects through autonomous agents.
+An API that builds websites with AI agents. You chat in a channel, the agents build a React site for it, and you
+get a preview link and the source code. Chats are saved in Postgres.
 
-## how to run
-```bash
-python src/worker.py
-python src/api.py 
+```
+your app ──> api ──> Postgres <── worker ──> planner, designer, developer, QA
+                                    └──────> sandboxd (one sandbox per channel) ──> preview link
 ```
 
-## API Overview
+## Run
 
-The API runs on **port 7777** and provides endpoints to create channels (projects) and submit build requests via messages.
-
-## Quick Start
-
-### 1. Create a Channel (Project)
-
-A channel is a container for your project. Create one with:
+Needs Docker with Compose, and a Gemini API key.
 
 ```bash
-curl -X POST "http://localhost:7777/v1/channels" \
-  -H "Content-Type: application/json" \
-  -d '{"name": "My Project Name"}'
+cp .env.example .env   # fill in the values
+docker compose up -d --build
 ```
 
+The first start downloads the sandbox image (about 5 GB). The API runs on http://localhost:7777 and its
+interactive docs are on http://localhost:7777/docs.
 
-Save the `channel_id` for the next step.
-
-### 2. Submit a Build Request
-
-Send a detailed prompt to the channel to start building:
+## Use
 
 ```bash
-curl -X POST "http://127.0.0.1:7777/v1/messages" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "channel_id": id,
-    "message": "Create a modern e-commerce store with product filtering, shopping cart, and checkout"
-  }'
+API=http://localhost:7777/v1
+AUTH="Authorization: Bearer <API_KEY from .env>"
+JSON="Content-Type: application/json"
+
+curl -X POST $API/channels -H "$AUTH" -H "$JSON" -d '{"name": "Shoe shop"}'
+curl -X POST $API/messages -H "$AUTH" -H "$JSON" -d '{"channel_id": 1, "message": "Build a modern shop for running shoes"}'
+curl $API/channels/1/messages -H "$AUTH"
+curl $API/channels/1/preview -H "$AUTH"
+curl $API/channels/1/download -H "$AUTH" -o site.zip
 ```
 
+To change the site or answer a question from the agents, send another message to the same channel.
 
+| Endpoint | What it does |
+|---|---|
+| `POST /v1/channels` | Create a channel |
+| `GET /v1/channels` | List channels |
+| `GET /v1/channels/{id}` | Get a channel |
+| `DELETE /v1/channels/{id}` | Hide a channel. Its chat and sandbox stay stored |
+| `POST /v1/messages` | Send a message |
+| `GET /v1/messages/{id}` | Get a message and its status |
+| `GET /v1/channels/{id}/messages` | Read the chat, replies included |
+| `GET /v1/channels/{id}/preview` | Get the preview link |
+| `GET /v1/channels/{id}/download` | Download the source as a zip |
 
-## API Endpoints
+A message is `pending`, then `in_progress`, then `completed` or `failed`. Replies have `is_system: true`.
 
-### Channels
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/v1/channels` | `POST` | Create a new channel/project |
-| `/v1/channels` | `GET` | List all channels |
-| `/v1/channels/{id}` | `GET` | Get channel details |
-
-### Messages
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/v1/messages` | `POST` | Submit a build request |
-| `/v1/messages/{id}` | `GET` | Get message/build status |
-| `/v1/channels/{id}/messages` | `GET` | List all messages in a channel |
-
-## What the API Does
-
-1. **Planner Agent** → Analyzes requirements and creates architecture
-2. **Designer Agent** → Designs UI/UX with brand guidelines and components
-3. **Developer Agent** → Generates production-ready React code
-4. **QA Agent** → Runs tests, finds bugs, fixes them automatically
-
-## Request Format
-
-### Create Channel
-
-```json
-{
-  "name": "string (required)",
-  "description": "string (optional)"
-}
-```
-
-### Submit Build Request
-
-```json
-{
-  "channel_id": "integer (required)",
-  "message": "string (detailed project description)"
-}
-```
-
-**Message Guidelines:**
-- Be specific about design style and brand identity
-- List all required features and pages
-- Specify color palette and typography preferences
-- Mention target audience and use cases
-- Include any third-party API integrations needed
-
-## Response Status
-
-| Status | Meaning |
-|--------|---------|
-| `pending` | Build request queued |
-| `in_progress` | Agents are actively building |
-| `completed` | Build finished successfully |
-| `failed` | Build failed (check error logs) |
-
-## Example: E-Commerce Store
+## Develop
 
 ```bash
-curl -X POST "http://127.0.0.1:7777/v1/messages" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "channel_id": 1,
-    "message": "Create an e-commerce store with: product catalog with images, search/filter by category, shopping cart with quantity adjustment, user authentication, order history, admin dashboard for managing products and orders. Design: modern minimalist style with dark mode support. Colors: primary blue (#007AFF), dark gray (#1A1A1A). Mobile-responsive using shadcn/ui components."
-  }'
+uv run pytest
+docker compose logs -f worker
 ```
+
+## Before you put it online
+
+- Everyone with the API key sees every channel. Add users first if you have more than one customer.
+- `sandboxd` and `traefik` use the Docker socket, so run this on a machine of its own.
+- Ports listen on localhost only. Put a reverse proxy with HTTPS in front.
+- Run one worker. A second one would mark the first one's build as failed when it starts.
