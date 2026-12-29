@@ -119,3 +119,12 @@ textarea::placeholder {
   border-radius: 18px;
   background: rgb(255 255 255 / 0.9);
 }
+
+.new {
+  grid-template-columns: min(560px, 100%);
+  gap: 20px;
+}
+
+.new h1 {
+  font-size: 34px;
+}

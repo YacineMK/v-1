@@ -1,6 +1,7 @@
 import { Button, Dialog, SidebarInset, SidebarProvider, Spinner } from "glisse";
 import { useCallback, useEffect, useState } from "react";
 import { api, type Channel } from "./api";
+import { NewSite } from "./NewSite";
 import { Site } from "./Site";
 import { Sites } from "./Sites";
 
@@ -38,11 +39,22 @@ export function App() {
     );
   }
 
+  function open(channel: Channel) {
+    setChannels([...channels!, channel]);
+    setOpenId(channel.id);
+  }
+
   const channel = channels.find(({ id }) => id === openId);
   return (
     <SidebarProvider className="builder">
       <Sites channels={channels.toReversed()} openId={openId} onOpen={setOpenId} />
-      <SidebarInset>{channel && <Site key={channel.id} channel={channel} onError={onError} />}</SidebarInset>
+      <SidebarInset>
+        {channel ? (
+          <Site key={channel.id} channel={channel} onError={onError} />
+        ) : (
+          <NewSite onCreated={open} onError={onError} />
+        )}
+      </SidebarInset>
       {problem}
     </SidebarProvider>
   );
