@@ -27,6 +27,8 @@ class Message(Base):
     channel_id = Column(Integer, ForeignKey("chats.id"), index=True, nullable=False)
     message = Column(Text, nullable=False)
     is_system = Column(Boolean, default=False)
+    # User messages: pending -> in_progress -> completed or failed. Replies: completed.
+    status = Column(String, index=True, nullable=False, default="pending")
     created_at = Column(DateTime(timezone=True), default=now)
 
 
@@ -54,4 +56,5 @@ class MessageResponse(BaseModel):
     channel_id: int
     message: str
     is_system: bool
+    status: str
     created_at: datetime
