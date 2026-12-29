@@ -1,6 +1,10 @@
+import { Spinner } from "glisse";
 import type { Message } from "./api";
 
 export function Chat({ messages }: { messages: Message[] }) {
+  const active = messages.filter(({ status }) => status === "pending" || status === "in_progress");
+  const status = active[0]?.status;
+
   return (
     <ol className="chat" aria-label="Messages" aria-live="polite">
       {messages.map((message) => (
@@ -16,6 +20,12 @@ export function Chat({ messages }: { messages: Message[] }) {
           )}
         </li>
       ))}
+      {status && (
+        <li className="status">
+          <Spinner size="sm" />
+          {status === "pending" ? "Waiting for the agents" : "The agents are working"}
+        </li>
+      )}
     </ol>
   );
 }

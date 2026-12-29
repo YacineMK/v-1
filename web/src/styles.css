@@ -124,3 +124,13 @@ textarea {
 textarea::placeholder {
   color: #4b4a48;
 }
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  padding: 6px 14px;
+  border-radius: 18px;
+  background: rgb(255 255 255 / 0.9);
+}
