@@ -6,5 +6,98 @@ services:
       interval: 5s
       retries: 10
 
+  worker:
+    <<: *app
+    command: python worker.py
+    depends_on:
+      api: # the api creates the tables
+        condition: service_healthy
+      sandboxd:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-builder}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-builder}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      retries: 10
+
+  sandboxd:
+    image: ghcr.io/tastyeffectco/sandboxd-control-plane:0.3.30
+    restart: unless-stopped
+    userns_mode: host
+    environment:
+      SANDBOXD_IMAGE: ghcr.io/tastyeffectco/sandboxd-base:0.3.30
+      SANDBOXD_NETWORK: builder_sandboxes
+      SANDBOXD_USERNS: host
+      SANDBOXD_API_TOKENS: builder=${SANDBOXD_TOKEN}
+      SANDBOXD_TELEMETRY: "off"
+      SANDBOXD_DATA_DIR: ${SANDBOXD_DATA_DIR:-/var/lib/sandboxd}
+      SANDBOXD_LOG_DIR: ${SANDBOXD_DATA_DIR:-/var/lib/sandboxd}/log
+      SANDBOXD_ACCESS_LOG: ${SANDBOXD_DATA_DIR:-/var/lib/sandboxd}/log/traefik-access.log
+      SANDBOXD_PUBLIC_HTTP_PORT: ${PREVIEW_PORT:-8080}
+      PREVIEW_DOMAIN: ${PREVIEW_DOMAIN:-localhost}
+      PREVIEW_ENTRYPOINT: web
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # sandboxd hands this path to the host Docker, so both sides must match.
+      - ${SANDBOXD_DATA_DIR:-/var/lib/sandboxd}:${SANDBOXD_DATA_DIR:-/var/lib/sandboxd}
+    networks: [backend, sandboxes]
+    depends_on:
+      sandbox-image:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9000/readyz"]
+      interval: 5s
+      retries: 10
+
+  # Only here so that compose downloads the image sandboxd starts sandboxes from.
+  sandbox-image:
+    image: ghcr.io/tastyeffectco/sandboxd-base:0.3.30
+    command: "true"
+    network_mode: none
+
+  traefik:
+    image: traefik:v3.6.1
+    restart: unless-stopped
+    userns_mode: host
+    command:
+      - --entrypoints.web.address=:80
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.constraints=Label(`sandboxd.managed`,`true`)
+      - --providers.docker.network=builder_sandboxes
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+      # sandboxd reads this log to know which sandboxes are in use.
+      - --accesslog.format=json
+      - --accesslog.filepath=${SANDBOXD_DATA_DIR:-/var/lib/sandboxd}/log/traefik-access.log
+    ports:
+      - "127.0.0.1:${PREVIEW_PORT:-8080}:80"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./sandbox/traefik.yml:/etc/traefik/dynamic.yml:ro
+      - ${SANDBOXD_DATA_DIR:-/var/lib/sandboxd}/log:${SANDBOXD_DATA_DIR:-/var/lib/sandboxd}/log
+    networks: [sandboxes]
+
+# Generated sites run on their own network, away from the database and the API.
+# Fixed subnets, because a VPN that routes all private ranges leaves Docker none to pick.
+networks:
+  backend:
+    ipam:
+      config:
+        - subnet: 198.18.60.0/24
+  sandboxes:
+    name: builder_sandboxes
+    ipam:
+      config:
+        - subnet: 198.18.61.0/24
+
 volumes:
   db_data:
