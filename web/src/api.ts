@@ -18,29 +18,15 @@ export interface Preview {
   status: string;
 }
 
-export class ApiError extends Error {
-  status: number;
-
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
-
-const KEY = "api-key";
-export const getKey = () => localStorage.getItem(KEY);
-export const saveKey = (key: string) => localStorage.setItem(KEY, key);
-export const forgetKey = () => localStorage.removeItem(KEY);
-
 async function request(path: string, method = "GET", body?: object): Promise<Response> {
   const response = await fetch(`/v1${path}`, {
     method,
-    headers: { Authorization: `Bearer ${getKey()}`, "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json" },
     body: body && JSON.stringify(body),
   });
   if (!response.ok) {
     const detail = await response.json().then((error) => error.detail, () => null);
-    throw new ApiError(response.status, typeof detail === "string" ? detail : `The server answered ${response.status}`);
+    throw new Error(typeof detail === "string" ? detail : `The server answered ${response.status}`);
   }
   return response;
 }

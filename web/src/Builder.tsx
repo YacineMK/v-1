@@ -1,21 +1,15 @@
 import { Button, Dialog, SidebarInset, SidebarProvider, Spinner } from "glisse";
 import { useCallback, useEffect, useState } from "react";
-import { api, ApiError, type Channel } from "./api";
+import { api, type Channel } from "./api";
 import { Site } from "./Site";
 import { Sites } from "./Sites";
 
-export function Builder({ onSignOut }: { onSignOut: () => void }) {
+export function Builder() {
   const [channels, setChannels] = useState<Channel[] | null>(null);
   const [error, setError] = useState("");
   const [openId, setOpenId] = useState(Number(location.hash.slice(1)) || null);
 
-  const onError = useCallback(
-    (error: Error) => {
-      if (error instanceof ApiError && error.status === 401) onSignOut();
-      else setError(error.message);
-    },
-    [onSignOut],
-  );
+  const onError = useCallback((error: Error) => setError(error.message), []);
 
   useEffect(() => {
     api.channels().then(setChannels).catch(onError);
@@ -47,7 +41,7 @@ export function Builder({ onSignOut }: { onSignOut: () => void }) {
   const channel = channels.find(({ id }) => id === openId);
   return (
     <SidebarProvider className="builder">
-      <Sites channels={channels.toReversed()} openId={openId} onOpen={setOpenId} onSignOut={onSignOut} />
+      <Sites channels={channels.toReversed()} openId={openId} onOpen={setOpenId} />
       <SidebarInset>{channel && <Site key={channel.id} channel={channel} onError={onError} />}</SidebarInset>
       {problem}
     </SidebarProvider>
