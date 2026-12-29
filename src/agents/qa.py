@@ -2,7 +2,6 @@ from agno.agent import Agent
 from agno.models.google import Gemini
 from utils.settings import config
 from config.prompts.qa import system
-from tools.tests import Tests as TestTool
 from tools.coding_tools import CodingTools
 
 agent = Agent(
@@ -15,6 +14,6 @@ agent = Agent(
         top_k=40,
     ),
     instructions=system,
-    tools=[TestTool(), CodingTools()],
+    tools=[CodingTools()],
     markdown=False,
 )
