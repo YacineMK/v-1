@@ -1,6 +1,7 @@
 import { Button, Dialog, SidebarInset, SidebarProvider, Spinner } from "glisse";
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, type Channel } from "./api";
+import { Site } from "./Site";
 import { Sites } from "./Sites";
 
 export function Builder({ onSignOut }: { onSignOut: () => void }) {
@@ -47,7 +48,7 @@ export function Builder({ onSignOut }: { onSignOut: () => void }) {
   return (
     <SidebarProvider className="builder">
       <Sites channels={channels.toReversed()} openId={openId} onOpen={setOpenId} onSignOut={onSignOut} />
-      <SidebarInset>{channel?.name}</SidebarInset>
+      <SidebarInset>{channel && <Site key={channel.id} channel={channel} onError={onError} />}</SidebarInset>
       {problem}
     </SidebarProvider>
   );
