@@ -37,8 +37,14 @@ cp .env.example .env    # then fill in the 4 required values
 docker compose up -d --build
 ```
 
-The first start is slow, because it downloads the sandbox image. Then open http://localhost:7777/docs to try every
-endpoint in the browser:
+The first start is slow, because it downloads the sandbox image. Then open http://localhost:7778 and say what you
+want to build:
+
+<img src="docs/web.png" alt="The web app: your sites on the left, the chat in the middle and the live preview on the right" width="850">
+
+<sub>The web app. The shop in this picture is a sample page.</sub>
+
+You can also try every endpoint of the API at http://localhost:7777/docs:
 
 <img src="docs/api.png" alt="Interactive API docs listing every endpoint" width="850">
 
