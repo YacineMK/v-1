@@ -162,3 +162,24 @@ iframe {
   border: 0;
   background: #fff;
 }
+
+.views {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .site {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .views {
+    display: flex;
+    justify-self: center;
+  }
+
+  [data-view="chat"] .show,
+  [data-view="preview"] .talk {
+    display: none;
+  }
+}
