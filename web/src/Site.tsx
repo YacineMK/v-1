@@ -30,9 +30,9 @@ export function Site({ channel, onError }: { channel: Channel; onError: (error: 
   }
 
   return (
-    <div className="site" data-view={view}>
+    <div className="relative grid h-full grid-rows-[auto_minmax(0,1fr)] gap-4 p-4 lg:grid-cols-[minmax(300px,380px)_1fr] lg:grid-rows-1">
       <SegmentedControl
-        className="views"
+        className="justify-self-center lg:hidden"
         aria-label="View"
         items={[
           { value: "chat", label: "Chat" },
@@ -41,11 +41,11 @@ export function Site({ channel, onError }: { channel: Channel; onError: (error: 
         value={view}
         onValueChange={setView}
       />
-      <section className="talk">
+      <section className={`min-h-0 flex-col gap-3 lg:flex ${view === "chat" ? "flex" : "hidden"}`}>
         <Chat messages={messages} onRetry={(text) => send(text).catch(onError)} />
         <Composer placeholder="Ask for a change" onSend={send} onError={onError} />
       </section>
-      <LivePreview channel={channel} building={building} onError={onError} />
+      <LivePreview channel={channel} building={building} shown={view === "preview"} onError={onError} />
     </div>
   );
 }

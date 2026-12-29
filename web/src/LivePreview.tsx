@@ -6,10 +6,11 @@ import { download, external, reload } from "./icons";
 interface Props {
   channel: Channel;
   building: boolean;
+  shown: boolean;
   onError: (error: Error) => void;
 }
 
-export function LivePreview({ channel, building, onError }: Props) {
+export function LivePreview({ channel, building, shown, onError }: Props) {
   const [preview, setPreview] = useState<Preview | null>(null);
 
   const [version, setVersion] = useState(0);
@@ -31,7 +32,7 @@ export function LivePreview({ channel, building, onError }: Props) {
   }
 
   return (
-    <section className="show" aria-label="Preview">
+    <section className={`min-w-0 flex-col gap-3 lg:flex ${shown ? "flex" : "hidden"}`} aria-label="Preview">
       <Toolbar
         aria-label="Site"
         items={[
@@ -44,11 +45,12 @@ export function LivePreview({ channel, building, onError }: Props) {
           ],
         ]}
       />
-      <div className="preview">
+      <div className="grid flex-1 place-items-center overflow-hidden rounded-2xl bg-white/85">
         {preview ? (
           <iframe
             key={version}
             src={preview.url}
+            className="size-full bg-white"
             title="Your site"
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
           />
